@@ -1,0 +1,7 @@
+# Iteration 013 — resource-potential dynamic programming
+
+[Register cache](https://github.com/555tery/autoprize-orbit-gemm/actions/runs/49408476127/job/152076961504): variant 22 median 127.5 vs variant 2 120.55 (+5.77%) on EPYC 9V45. Variant 21 124.5. All 30 tests and 32768 symbolic monomials passed. Different hardware from judge; not a record. Fifth submission still in cooldown at observation.
+
+Apply C-109's finite-state/potential methodology more concretely: states are the remaining row count n; edges (r,c) satisfy 2<=r<=6 and 0<=c<=min(r,13-2r). An edge costs max of modeled load, shuffle, FMA and decode costs plus tile overhead. Dynamic programming exactly minimizes the additive surrogate for any specified weights; no claim it minimizes hardware cycles. Vary modeled bottlenecks, select distinct partitions and test against variants 2 and 22. Exact symbolic verifier ensures no missing/duplicated monomials and all outputs overwritten. C-109's AP-free result is not used as a theorem about GEMM.
+
+Public upstream benchmark [bench/bench.c](https://github.com/rohanarun/autoprize-gemm/blob/main/bench/bench.c) uses CPU time, 50ms warmup, 200000 calls for N16, median of 15. Implement this timing pattern with independent randomized correctness checks, NaN-poisoned C and both aligned and shifted buffers. Not an exact clone of private judge. Earlier CI used median of five blocks and adaptive repetitions; both use CPU time. Hardware and compiler differences remain unresolved. No new POST while previous is pending.

@@ -1,0 +1,29 @@
+name: Fixed16 resource-potential DP sweep
+on:
+  push:
+    paths: [dp16_sweep.py]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_CORETYPE: Zen
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+      - run: python3 verify_fixed16.py && python3 verify_dp16.py
+      - name: Benchmark DP schedules with protocol and alignment stress
+        run: |
+          set -o pipefail
+          lscpu | tee dp16-results.txt
+          python3 dp16_sweep.py | tee -a dp16-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dp16-results
+          path: dp16-results.txt

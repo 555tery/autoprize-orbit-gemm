@@ -118,6 +118,37 @@ def tile_cached(row,r,cached,mode):
             lines.append(f'vmovups %%ymm{2*i+j}, {64*(row+i)+32*j}(%[c])')
     return lines
 
+# Weighted resource-cost dynamic program on remaining row count.
+# Costs are hypotheses, not calibrated Zen cycle measurements.
+from functools import lru_cache
+def tile_cost(r,c,w):
+    la=16*r-12*c;lb=32;sh=16*c;fma=32*r;st=2*r
+    return max(w[0]*(la+lb),w[1]*sh,w[2]*fma,w[3]*(la+lb+sh+fma+st))+w[4]
+def optimize_partition(w):
+    @lru_cache(None)
+    def dp(n):
+        if n==0:return (0,())
+        candidates=[]
+        for r in range(2,min(6,n)+1):
+            for c in range(min(r,13-2*r)+1):
+                tail,parts=dp(n-r)
+                candidates.append((tile_cost(r,c,w)+tail,((r,c),)+parts))
+        return min(candidates,default=(float('inf'),()))
+    return dp(16)
+def select_dp():
+    out=[]
+    # Different modeled resource bottlenecks and per-tile overhead.
+    for w in ((.5,1,.5,.25,4),(.6,1,.5,.25,4),(.7,1,.5,.25,4),(.8,1,.5,.25,4),(1,1,.5,.25,4),(.7,2,.5,.25,4),(.6,.5,.5,.25,4),(.7,1,.5,.33,8)):
+        _,p=optimize_partition(w)
+        for q in (p,p[::-1]):
+            if q not in out:out.append(q)
+    # Include the previous best partition with heterogeneous caching and
+    # every cyclic row-tile ordering (different boundary effects).
+    for p in (((5,3),(6,1),(5,3)),((6,1),(5,3),(5,3)),((5,2),(5,3),(6,1)),((5,3),(5,3),(6,0))):
+        if p not in out:out.append(p)
+    return out[:12]
+dp_variants=select_dp()
+
 def emit():
     out=['/* Generated independently by generate_fixed16.py. SPDX-License-Identifier: MIT */']
     for v,(parts,mode,pipeline) in enumerate(variants,1):
@@ -152,6 +183,18 @@ def emit():
         for r in parts:
             out.append('  __asm__ volatile(')
             out.extend('    "'+line+'\\n\\t"' for line in tile_cached(row,r,cached,mode))
+            out.append('    : : [a] "r"(a), [b] "r"(b), [c] "r"(c)')
+            out.append('    : "memory", '+', '.join(f'"ymm{k}"' for k in range(16))+');')
+            row+=r
+        out.extend(['}','#endif'])
+    for v,parts in enumerate(dp_variants,25):
+        assert sum(r for r,c in parts)==16
+        out.append(f'#if FIXED16 == {v}')
+        out.append('static inline __attribute__((always_inline)) void fixed16(const float *a,const float *b,float *c){')
+        row=0
+        for r,c in parts:
+            out.append('  __asm__ volatile(')
+            out.extend('    "'+line+'\\n\\t"' for line in tile_cached(row,r,c,1))
             out.append('    : : [a] "r"(a), [b] "r"(b), [c] "r"(c)')
             out.append('    : "memory", '+', '.join(f'"ymm{k}"' for k in range(16))+');')
             row+=r
