@@ -390,6 +390,88 @@ static void lin(float *d,const float *a,const float *b,int n,int as,int bs,int s
 static void put(float *c,const float *p,int n,int cs,int mode){
  for(int i=0;i<n;i++)for(int j=0;j<n;j++){float v=p[(size_t)i*n+j];float *d=c+(size_t)i*cs+j;if(mode==0)*d=v;else if(mode==1)*d+=v;else if(mode==-1)*d-=v;else *d=-v;}
 }
+static inline __attribute__((always_inline)) void pk2_16_out(const float *a,const float *b,float *c,int cs,int k,int mode){
+__m256 c0_0=_mm256_setzero_ps();
+__m256 c0_1=_mm256_setzero_ps();
+__m256 c1_0=_mm256_setzero_ps();
+__m256 c1_1=_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 b0=_mm256_load_ps(b+16*z),b1=_mm256_load_ps(b+16*z+8);
+__m256 a0=_mm256_broadcast_ss(a+z*2+0);c0_0=_mm256_fmadd_ps(a0,b0,c0_0);c0_1=_mm256_fmadd_ps(a0,b1,c0_1);
+__m256 a1=_mm256_broadcast_ss(a+z*2+1);c1_0=_mm256_fmadd_ps(a1,b0,c1_0);c1_1=_mm256_fmadd_ps(a1,b1,c1_1);
+}
+if(mode>0)c0_0=_mm256_add_ps(_mm256_loadu_ps(c+0*cs+0),c0_0);else if(mode<0)c0_0=_mm256_sub_ps(_mm256_loadu_ps(c+0*cs+0),c0_0);_mm256_storeu_ps(c+0*cs+0,c0_0);
+if(mode>0)c0_1=_mm256_add_ps(_mm256_loadu_ps(c+0*cs+8),c0_1);else if(mode<0)c0_1=_mm256_sub_ps(_mm256_loadu_ps(c+0*cs+8),c0_1);_mm256_storeu_ps(c+0*cs+8,c0_1);
+if(mode>0)c1_0=_mm256_add_ps(_mm256_loadu_ps(c+1*cs+0),c1_0);else if(mode<0)c1_0=_mm256_sub_ps(_mm256_loadu_ps(c+1*cs+0),c1_0);_mm256_storeu_ps(c+1*cs+0,c1_0);
+if(mode>0)c1_1=_mm256_add_ps(_mm256_loadu_ps(c+1*cs+8),c1_1);else if(mode<0)c1_1=_mm256_sub_ps(_mm256_loadu_ps(c+1*cs+8),c1_1);_mm256_storeu_ps(c+1*cs+8,c1_1);
+}
+static inline __attribute__((always_inline)) void pk4_16_out(const float *a,const float *b,float *c,int cs,int k,int mode){
+__m256 c0_0=_mm256_setzero_ps();
+__m256 c0_1=_mm256_setzero_ps();
+__m256 c1_0=_mm256_setzero_ps();
+__m256 c1_1=_mm256_setzero_ps();
+__m256 c2_0=_mm256_setzero_ps();
+__m256 c2_1=_mm256_setzero_ps();
+__m256 c3_0=_mm256_setzero_ps();
+__m256 c3_1=_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 b0=_mm256_load_ps(b+16*z),b1=_mm256_load_ps(b+16*z+8);
+__m256 a0=_mm256_broadcast_ss(a+z*4+0);c0_0=_mm256_fmadd_ps(a0,b0,c0_0);c0_1=_mm256_fmadd_ps(a0,b1,c0_1);
+__m256 a1=_mm256_broadcast_ss(a+z*4+1);c1_0=_mm256_fmadd_ps(a1,b0,c1_0);c1_1=_mm256_fmadd_ps(a1,b1,c1_1);
+__m256 a2=_mm256_broadcast_ss(a+z*4+2);c2_0=_mm256_fmadd_ps(a2,b0,c2_0);c2_1=_mm256_fmadd_ps(a2,b1,c2_1);
+__m256 a3=_mm256_broadcast_ss(a+z*4+3);c3_0=_mm256_fmadd_ps(a3,b0,c3_0);c3_1=_mm256_fmadd_ps(a3,b1,c3_1);
+}
+if(mode>0)c0_0=_mm256_add_ps(_mm256_loadu_ps(c+0*cs+0),c0_0);else if(mode<0)c0_0=_mm256_sub_ps(_mm256_loadu_ps(c+0*cs+0),c0_0);_mm256_storeu_ps(c+0*cs+0,c0_0);
+if(mode>0)c0_1=_mm256_add_ps(_mm256_loadu_ps(c+0*cs+8),c0_1);else if(mode<0)c0_1=_mm256_sub_ps(_mm256_loadu_ps(c+0*cs+8),c0_1);_mm256_storeu_ps(c+0*cs+8,c0_1);
+if(mode>0)c1_0=_mm256_add_ps(_mm256_loadu_ps(c+1*cs+0),c1_0);else if(mode<0)c1_0=_mm256_sub_ps(_mm256_loadu_ps(c+1*cs+0),c1_0);_mm256_storeu_ps(c+1*cs+0,c1_0);
+if(mode>0)c1_1=_mm256_add_ps(_mm256_loadu_ps(c+1*cs+8),c1_1);else if(mode<0)c1_1=_mm256_sub_ps(_mm256_loadu_ps(c+1*cs+8),c1_1);_mm256_storeu_ps(c+1*cs+8,c1_1);
+if(mode>0)c2_0=_mm256_add_ps(_mm256_loadu_ps(c+2*cs+0),c2_0);else if(mode<0)c2_0=_mm256_sub_ps(_mm256_loadu_ps(c+2*cs+0),c2_0);_mm256_storeu_ps(c+2*cs+0,c2_0);
+if(mode>0)c2_1=_mm256_add_ps(_mm256_loadu_ps(c+2*cs+8),c2_1);else if(mode<0)c2_1=_mm256_sub_ps(_mm256_loadu_ps(c+2*cs+8),c2_1);_mm256_storeu_ps(c+2*cs+8,c2_1);
+if(mode>0)c3_0=_mm256_add_ps(_mm256_loadu_ps(c+3*cs+0),c3_0);else if(mode<0)c3_0=_mm256_sub_ps(_mm256_loadu_ps(c+3*cs+0),c3_0);_mm256_storeu_ps(c+3*cs+0,c3_0);
+if(mode>0)c3_1=_mm256_add_ps(_mm256_loadu_ps(c+3*cs+8),c3_1);else if(mode<0)c3_1=_mm256_sub_ps(_mm256_loadu_ps(c+3*cs+8),c3_1);_mm256_storeu_ps(c+3*cs+8,c3_1);
+}
+static inline __attribute__((always_inline)) void pk6_16_out(const float *a,const float *b,float *c,int cs,int k,int mode){
+__m256 c0_0=_mm256_setzero_ps();
+__m256 c0_1=_mm256_setzero_ps();
+__m256 c1_0=_mm256_setzero_ps();
+__m256 c1_1=_mm256_setzero_ps();
+__m256 c2_0=_mm256_setzero_ps();
+__m256 c2_1=_mm256_setzero_ps();
+__m256 c3_0=_mm256_setzero_ps();
+__m256 c3_1=_mm256_setzero_ps();
+__m256 c4_0=_mm256_setzero_ps();
+__m256 c4_1=_mm256_setzero_ps();
+__m256 c5_0=_mm256_setzero_ps();
+__m256 c5_1=_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 b0=_mm256_load_ps(b+16*z),b1=_mm256_load_ps(b+16*z+8);
+__m256 a0=_mm256_broadcast_ss(a+z*6+0);c0_0=_mm256_fmadd_ps(a0,b0,c0_0);c0_1=_mm256_fmadd_ps(a0,b1,c0_1);
+__m256 a1=_mm256_broadcast_ss(a+z*6+1);c1_0=_mm256_fmadd_ps(a1,b0,c1_0);c1_1=_mm256_fmadd_ps(a1,b1,c1_1);
+__m256 a2=_mm256_broadcast_ss(a+z*6+2);c2_0=_mm256_fmadd_ps(a2,b0,c2_0);c2_1=_mm256_fmadd_ps(a2,b1,c2_1);
+__m256 a3=_mm256_broadcast_ss(a+z*6+3);c3_0=_mm256_fmadd_ps(a3,b0,c3_0);c3_1=_mm256_fmadd_ps(a3,b1,c3_1);
+__m256 a4=_mm256_broadcast_ss(a+z*6+4);c4_0=_mm256_fmadd_ps(a4,b0,c4_0);c4_1=_mm256_fmadd_ps(a4,b1,c4_1);
+__m256 a5=_mm256_broadcast_ss(a+z*6+5);c5_0=_mm256_fmadd_ps(a5,b0,c5_0);c5_1=_mm256_fmadd_ps(a5,b1,c5_1);
+}
+if(mode>0)c0_0=_mm256_add_ps(_mm256_loadu_ps(c+0*cs+0),c0_0);else if(mode<0)c0_0=_mm256_sub_ps(_mm256_loadu_ps(c+0*cs+0),c0_0);_mm256_storeu_ps(c+0*cs+0,c0_0);
+if(mode>0)c0_1=_mm256_add_ps(_mm256_loadu_ps(c+0*cs+8),c0_1);else if(mode<0)c0_1=_mm256_sub_ps(_mm256_loadu_ps(c+0*cs+8),c0_1);_mm256_storeu_ps(c+0*cs+8,c0_1);
+if(mode>0)c1_0=_mm256_add_ps(_mm256_loadu_ps(c+1*cs+0),c1_0);else if(mode<0)c1_0=_mm256_sub_ps(_mm256_loadu_ps(c+1*cs+0),c1_0);_mm256_storeu_ps(c+1*cs+0,c1_0);
+if(mode>0)c1_1=_mm256_add_ps(_mm256_loadu_ps(c+1*cs+8),c1_1);else if(mode<0)c1_1=_mm256_sub_ps(_mm256_loadu_ps(c+1*cs+8),c1_1);_mm256_storeu_ps(c+1*cs+8,c1_1);
+if(mode>0)c2_0=_mm256_add_ps(_mm256_loadu_ps(c+2*cs+0),c2_0);else if(mode<0)c2_0=_mm256_sub_ps(_mm256_loadu_ps(c+2*cs+0),c2_0);_mm256_storeu_ps(c+2*cs+0,c2_0);
+if(mode>0)c2_1=_mm256_add_ps(_mm256_loadu_ps(c+2*cs+8),c2_1);else if(mode<0)c2_1=_mm256_sub_ps(_mm256_loadu_ps(c+2*cs+8),c2_1);_mm256_storeu_ps(c+2*cs+8,c2_1);
+if(mode>0)c3_0=_mm256_add_ps(_mm256_loadu_ps(c+3*cs+0),c3_0);else if(mode<0)c3_0=_mm256_sub_ps(_mm256_loadu_ps(c+3*cs+0),c3_0);_mm256_storeu_ps(c+3*cs+0,c3_0);
+if(mode>0)c3_1=_mm256_add_ps(_mm256_loadu_ps(c+3*cs+8),c3_1);else if(mode<0)c3_1=_mm256_sub_ps(_mm256_loadu_ps(c+3*cs+8),c3_1);_mm256_storeu_ps(c+3*cs+8,c3_1);
+if(mode>0)c4_0=_mm256_add_ps(_mm256_loadu_ps(c+4*cs+0),c4_0);else if(mode<0)c4_0=_mm256_sub_ps(_mm256_loadu_ps(c+4*cs+0),c4_0);_mm256_storeu_ps(c+4*cs+0,c4_0);
+if(mode>0)c4_1=_mm256_add_ps(_mm256_loadu_ps(c+4*cs+8),c4_1);else if(mode<0)c4_1=_mm256_sub_ps(_mm256_loadu_ps(c+4*cs+8),c4_1);_mm256_storeu_ps(c+4*cs+8,c4_1);
+if(mode>0)c5_0=_mm256_add_ps(_mm256_loadu_ps(c+5*cs+0),c5_0);else if(mode<0)c5_0=_mm256_sub_ps(_mm256_loadu_ps(c+5*cs+0),c5_0);_mm256_storeu_ps(c+5*cs+0,c5_0);
+if(mode>0)c5_1=_mm256_add_ps(_mm256_loadu_ps(c+5*cs+8),c5_1);else if(mode<0)c5_1=_mm256_sub_ps(_mm256_loadu_ps(c+5*cs+8),c5_1);_mm256_storeu_ps(c+5*cs+8,c5_1);
+}
+
+#ifndef FUSE_OUTPUT
+#define FUSE_OUTPUT 0
+#endif
 #ifndef FUSE_LEAF
 #define FUSE_LEAF 0
 #endif
@@ -399,7 +481,7 @@ static void put(float *c,const float *p,int n,int cs,int mode){
 /* Last-level bilinear forms computed directly into microkernel packing.
    Each expression is generated from a signed support of the rank-7 tensor.
    No materialized S/T matrices. */
-static inline __attribute__((always_inline)) void fp1(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+static inline __attribute__((always_inline)) void fp1(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp,int mode){
  int i=0;
  if(FUSE_LEAF==6){
   for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=a0[off];}
@@ -410,12 +492,12 @@ static inline __attribute__((always_inline)) void fp1(const float *a0,const floa
  for(int j=0;j<h;j+=16){
   for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_loadu_ps(b0+off));}
   if(FUSE_LEAF==6){
-   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   i=0;for(;i+6<=h;i+=6)pk6_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+   for(;i<h;i+=2)pk2_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+  }else for(i=0;i<h;i+=4)pk4_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
  }
 }
-static inline __attribute__((always_inline)) void fp2(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+static inline __attribute__((always_inline)) void fp2(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp,int mode){
  int i=0;
  if(FUSE_LEAF==6){
   for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=a1[off];}
@@ -426,12 +508,12 @@ static inline __attribute__((always_inline)) void fp2(const float *a0,const floa
  for(int j=0;j<h;j+=16){
   for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_loadu_ps(b2+off));}
   if(FUSE_LEAF==6){
-   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   i=0;for(;i+6<=h;i+=6)pk6_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+   for(;i<h;i+=2)pk2_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+  }else for(i=0;i<h;i+=4)pk4_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
  }
 }
-static inline __attribute__((always_inline)) void fp3(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+static inline __attribute__((always_inline)) void fp3(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp,int mode){
  int i=0;
  if(FUSE_LEAF==6){
   for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=a1[off]-((a2[off]+a3[off])-a0[off]);}
@@ -442,12 +524,12 @@ static inline __attribute__((always_inline)) void fp3(const float *a0,const floa
  for(int j=0;j<h;j+=16){
   for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_loadu_ps(b3+off));}
   if(FUSE_LEAF==6){
-   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   i=0;for(;i+6<=h;i+=6)pk6_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+   for(;i<h;i+=2)pk2_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+  }else for(i=0;i<h;i+=4)pk4_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
  }
 }
-static inline __attribute__((always_inline)) void fp4(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+static inline __attribute__((always_inline)) void fp4(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp,int mode){
  int i=0;
  if(FUSE_LEAF==6){
   for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=a3[off];}
@@ -458,12 +540,12 @@ static inline __attribute__((always_inline)) void fp4(const float *a0,const floa
  for(int j=0;j<h;j+=16){
   for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_sub_ps(_mm256_sub_ps(_mm256_loadu_ps(b3+off),_mm256_sub_ps(_mm256_loadu_ps(b1+off),_mm256_loadu_ps(b0+off))),_mm256_loadu_ps(b2+off)));}
   if(FUSE_LEAF==6){
-   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   i=0;for(;i+6<=h;i+=6)pk6_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+   for(;i<h;i+=2)pk2_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+  }else for(i=0;i<h;i+=4)pk4_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
  }
 }
-static inline __attribute__((always_inline)) void fp5(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+static inline __attribute__((always_inline)) void fp5(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp,int mode){
  int i=0;
  if(FUSE_LEAF==6){
   for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=a2[off]+a3[off];}
@@ -474,12 +556,12 @@ static inline __attribute__((always_inline)) void fp5(const float *a0,const floa
  for(int j=0;j<h;j+=16){
   for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_sub_ps(_mm256_loadu_ps(b1+off),_mm256_loadu_ps(b0+off)));}
   if(FUSE_LEAF==6){
-   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   i=0;for(;i+6<=h;i+=6)pk6_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+   for(;i<h;i+=2)pk2_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+  }else for(i=0;i<h;i+=4)pk4_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
  }
 }
-static inline __attribute__((always_inline)) void fp6(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+static inline __attribute__((always_inline)) void fp6(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp,int mode){
  int i=0;
  if(FUSE_LEAF==6){
   for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=(a2[off]+a3[off])-a0[off];}
@@ -490,12 +572,12 @@ static inline __attribute__((always_inline)) void fp6(const float *a0,const floa
  for(int j=0;j<h;j+=16){
   for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_sub_ps(_mm256_loadu_ps(b3+off),_mm256_sub_ps(_mm256_loadu_ps(b1+off),_mm256_loadu_ps(b0+off))));}
   if(FUSE_LEAF==6){
-   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   i=0;for(;i+6<=h;i+=6)pk6_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+   for(;i<h;i+=2)pk2_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+  }else for(i=0;i<h;i+=4)pk4_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
  }
 }
-static inline __attribute__((always_inline)) void fp7(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+static inline __attribute__((always_inline)) void fp7(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp,int mode){
  int i=0;
  if(FUSE_LEAF==6){
   for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=a0[off]-a2[off];}
@@ -506,22 +588,24 @@ static inline __attribute__((always_inline)) void fp7(const float *a0,const floa
  for(int j=0;j<h;j+=16){
   for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_sub_ps(_mm256_loadu_ps(b3+off),_mm256_loadu_ps(b1+off)));}
   if(FUSE_LEAF==6){
-   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
-  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   i=0;for(;i+6<=h;i+=6)pk6_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+   for(;i<h;i+=2)pk2_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
+  }else for(i=0;i<h;i+=4)pk4_16_out(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h,mode);
  }
 }
 static void fused_node(const float *a11,const float *a12,const float *a21,const float *a22,const float *b11,const float *b12,const float *b21,const float *b22,float *c11,float *c12,float *c21,float *c22,int h,int as,int bs,int cs,float *p){
  _Alignas(64) float ap[FUSE_MAX*FUSE_MAX],bp[FUSE_MAX*16];
-#define FP(P,C,CS) fp##P(a11,a12,a21,a22,b11,b12,b21,b22,C,h,as,bs,CS,ap,bp)
- FP(1,c11,cs);FP(5,c22,cs);FP(6,c12,cs);FP(3,p,h);FP(7,c21,cs);
+#define FP(P,C,CS) fp##P(a11,a12,a21,a22,b11,b12,b21,b22,C,h,as,bs,CS,ap,bp,0)
+#define FPA(P,C,S) fp##P(a11,a12,a21,a22,b11,b12,b21,b22,C,h,as,bs,cs,ap,bp,S)
+ FP(1,c11,cs);FP(5,c22,cs);FP(6,c12,cs);if(!FUSE_OUTPUT){FP(3,p,h);}FP(7,c21,cs);
  for(int i=0;i<h;i++)for(int j=0;j<h;j++){
   size_t d=(size_t)i*cs+j,e=(size_t)i*h+j;
   float u2=c11[d]+c12[d],u3=u2+c21[d],u4=u2+c22[d];
-  c12[d]=u4+p[e];c21[d]=u3;c22[d]=u3+c22[d];
+  c12[d]=FUSE_OUTPUT?u4:u4+p[e];c21[d]=u3;c22[d]=u3+c22[d];
  }
- FP(4,p,h);put(c21,p,h,cs,-1);
- FP(2,p,h);put(c11,p,h,cs,1);
+ if(FUSE_OUTPUT){FPA(3,c12,1);FPA(4,c21,-1);FPA(2,c11,1);}
+ else {FP(4,p,h);put(c21,p,h,cs,-1);FP(2,p,h);put(c11,p,h,cs,1);}
+#undef FPA
 #undef FP
 }
 
