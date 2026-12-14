@@ -567,6 +567,117 @@ static int one_pack_leaf(const float *a,const float *b,float *c,int n,int as,int
 #if PIPE_LEAF
 #include "pipe_leaf_generated.h"
 #endif
+#ifndef COLOR_PACK
+#define COLOR_PACK 0
+#endif
+/* 64-set, 64-byte-line L1 model. Each packed B row occupies one line.
+   Avoid A/C sets when the corresponding source row strides repeat
+   modulo 4096 bytes. Other strides use the dense control. */
+typedef struct {const float *b;int start,len;} color_run;
+static inline uint64_t color_mask(const float *p,int count){
+ uintptr_t lo=(uintptr_t)p>>6,hi=((uintptr_t)(p+count-1))>>6;
+ uint64_t mask=0;for(uintptr_t x=lo;x<=hi;x++)mask|=UINT64_C(1)<<(x&63);
+ return mask;
+}
+static inline __attribute__((always_inline)) void color2(const float *a,float *c,int as,int cs,const color_run *runs,int nr){
+__m256 t0_0=_mm256_setzero_ps();
+__m256 t0_1=_mm256_setzero_ps();
+__m256 t1_0=_mm256_setzero_ps();
+__m256 t1_1=_mm256_setzero_ps();
+for(int u=0;u<nr;u++){const float *b=runs[u].b;int k0=runs[u].start,len=runs[u].len;
+#pragma GCC unroll 2
+for(int z=0;z<len;z++){
+__m256 b0=_mm256_load_ps(b+16*z),b1=_mm256_load_ps(b+16*z+8);
+{__m256 av=_mm256_broadcast_ss(a+(size_t)0*as+k0+z);t0_0=_mm256_fmadd_ps(av,b0,t0_0);t0_1=_mm256_fmadd_ps(av,b1,t0_1);}
+{__m256 av=_mm256_broadcast_ss(a+(size_t)1*as+k0+z);t1_0=_mm256_fmadd_ps(av,b0,t1_0);t1_1=_mm256_fmadd_ps(av,b1,t1_1);}
+}}
+_mm256_storeu_ps(c+(size_t)0*cs+0,t0_0);
+_mm256_storeu_ps(c+(size_t)0*cs+8,t0_1);
+_mm256_storeu_ps(c+(size_t)1*cs+0,t1_0);
+_mm256_storeu_ps(c+(size_t)1*cs+8,t1_1);
+}
+static inline __attribute__((always_inline)) void color6(const float *a,float *c,int as,int cs,const color_run *runs,int nr){
+__m256 t0_0=_mm256_setzero_ps();
+__m256 t0_1=_mm256_setzero_ps();
+__m256 t1_0=_mm256_setzero_ps();
+__m256 t1_1=_mm256_setzero_ps();
+__m256 t2_0=_mm256_setzero_ps();
+__m256 t2_1=_mm256_setzero_ps();
+__m256 t3_0=_mm256_setzero_ps();
+__m256 t3_1=_mm256_setzero_ps();
+__m256 t4_0=_mm256_setzero_ps();
+__m256 t4_1=_mm256_setzero_ps();
+__m256 t5_0=_mm256_setzero_ps();
+__m256 t5_1=_mm256_setzero_ps();
+for(int u=0;u<nr;u++){const float *b=runs[u].b;int k0=runs[u].start,len=runs[u].len;
+#pragma GCC unroll 2
+for(int z=0;z<len;z++){
+__m256 b0=_mm256_load_ps(b+16*z),b1=_mm256_load_ps(b+16*z+8);
+{__m256 av=_mm256_broadcast_ss(a+(size_t)0*as+k0+z);t0_0=_mm256_fmadd_ps(av,b0,t0_0);t0_1=_mm256_fmadd_ps(av,b1,t0_1);}
+{__m256 av=_mm256_broadcast_ss(a+(size_t)1*as+k0+z);t1_0=_mm256_fmadd_ps(av,b0,t1_0);t1_1=_mm256_fmadd_ps(av,b1,t1_1);}
+{__m256 av=_mm256_broadcast_ss(a+(size_t)2*as+k0+z);t2_0=_mm256_fmadd_ps(av,b0,t2_0);t2_1=_mm256_fmadd_ps(av,b1,t2_1);}
+{__m256 av=_mm256_broadcast_ss(a+(size_t)3*as+k0+z);t3_0=_mm256_fmadd_ps(av,b0,t3_0);t3_1=_mm256_fmadd_ps(av,b1,t3_1);}
+{__m256 av=_mm256_broadcast_ss(a+(size_t)4*as+k0+z);t4_0=_mm256_fmadd_ps(av,b0,t4_0);t4_1=_mm256_fmadd_ps(av,b1,t4_1);}
+{__m256 av=_mm256_broadcast_ss(a+(size_t)5*as+k0+z);t5_0=_mm256_fmadd_ps(av,b0,t5_0);t5_1=_mm256_fmadd_ps(av,b1,t5_1);}
+}}
+_mm256_storeu_ps(c+(size_t)0*cs+0,t0_0);
+_mm256_storeu_ps(c+(size_t)0*cs+8,t0_1);
+_mm256_storeu_ps(c+(size_t)1*cs+0,t1_0);
+_mm256_storeu_ps(c+(size_t)1*cs+8,t1_1);
+_mm256_storeu_ps(c+(size_t)2*cs+0,t2_0);
+_mm256_storeu_ps(c+(size_t)2*cs+8,t2_1);
+_mm256_storeu_ps(c+(size_t)3*cs+0,t3_0);
+_mm256_storeu_ps(c+(size_t)3*cs+8,t3_1);
+_mm256_storeu_ps(c+(size_t)4*cs+0,t4_0);
+_mm256_storeu_ps(c+(size_t)4*cs+8,t4_1);
+_mm256_storeu_ps(c+(size_t)5*cs+0,t5_0);
+_mm256_storeu_ps(c+(size_t)5*cs+8,t5_1);
+}
+static int color_leaf(const float *a,const float *b,float *c,int n,int as,int bs,int cs){
+ if(n<32||n>256||n%32)return 0;
+ /* 8 pages, one for every 32 K rows. */
+ _Alignas(4096) float bp[8*1024];
+ color_run runs[256];
+ int ap=(as%1024==0),cp=(cs%1024==0);
+ if(COLOR_PACK==2&&!ap&&!cp)return 0;
+ for(int j=0;j<n;j+=16){
+  int nr=0;
+  if(COLOR_PACK==1){
+   for(int k=0;k<n;k++)memcpy(bp+16*k,b+(size_t)k*bs+j,64);
+   runs[nr++]=(color_run){bp,0,n};
+  }else for(int k0=0;k0<n;k0+=32){
+   uint64_t mask=0;
+   if(COLOR_PACK==2){
+    if(ap)mask|=color_mask(a+k0,32);
+    if(cp)mask|=color_mask(c+j,16);
+   }
+   float *page=bp+(size_t)(k0/32)*1024;
+   int z=0;
+   /* Prefer one contiguous 32-line run if available. */
+   int first=-1;
+   for(int start=0;start<=32;start++)if(!(mask&(UINT64_C(0xffffffff)<<start))){first=start;break;}
+   if(first>=0){
+    for(;z<32;z++)memcpy(page+16*(first+z),b+(size_t)(k0+z)*bs+j,64);
+    runs[nr++]=(color_run){page+16*first,k0,32};
+   }else{
+    for(int set=0;set<64&&z<32;){
+     if((mask>>set)&1u){set++;continue;}
+     int start=set,begin=z;
+     while(set<64&&z<32&&!((mask>>set)&1u)){
+      memcpy(page+16*set,b+(size_t)(k0+z)*bs+j,64);set++;z++;
+     }
+     runs[nr++]=(color_run){page+16*start,k0+begin,z-begin};
+    }
+    if(z!=32)return 0; /* impossible for <=5 forbidden sets */
+   }
+  }
+  int i=0;
+  for(;i+6<=n;i+=6)color6(a+(size_t)i*as,c+(size_t)i*cs+j,as,cs,runs,nr);
+  for(;i<n;i+=2)color2(a+(size_t)i*as,c+(size_t)i*cs+j,as,cs,runs,nr);
+ }
+ return 1;
+}
+
 static void base(const float *a,const float *b,float *c,int m,int n,int k,int as,int bs,int cs){
 #if PACK_COVER
  if(m==n&&n==k&&pack_cover_leaf(a,b,c,n,as,bs,cs))return;
@@ -574,6 +685,7 @@ static void base(const float *a,const float *b,float *c,int m,int n,int k,int as
 #if PIPE_LEAF
  if(m==n&&n==k&&pipe_leaf(a,b,c,n,as,bs,cs))return;
 #endif
+ if(COLOR_PACK && m==n&&n==k&&color_leaf(a,b,c,n,as,bs,cs))return;
  if(ONE_PACK && m==n && n==k && one_pack_leaf(a,b,c,n,as,bs,cs))return;
  if(FIRST_USE_PACK && m==n && n==k && first_use_leaf(a,b,c,n,as,bs,cs))return;
  if(PACKED_TILE && m==n && n==k && packed_leaf(a,b,c,n,as,bs,cs))return;
