@@ -3398,8 +3398,41 @@ static int r48_gemm(const float *a,const float *b,float *c,int n){
 #if TURN8
 #include "turn8_generated.h"
 #endif
+#ifndef PAIR_TAIL
+#define PAIR_TAIL 0
+#endif
+/* For N=8q+1..4, combine final four columns of two rows in one
+   vector. Last four columns may overlap the preceding full vector;
+   each lane follows identical zero-init and increasing-K FMA order. */
+static int pair_tail(const float*a,const float*b,float*c,int m,int n,int k){
+ if(k<=0||n<9||n>36||n%8<1||n%8>4)return 0;
+ int q=n/8,i=0;
+ for(;i+2<=m;i+=2){
+  __m256 x[4],y[4],tail=_mm256_setzero_ps();
+  for(int j=0;j<q;j++)x[j]=y[j]=_mm256_setzero_ps();
+  for(int z=0;z<k;z++){
+   __m256 aa=_mm256_broadcast_ss(a+(size_t)i*k+z),ab=_mm256_broadcast_ss(a+(size_t)(i+1)*k+z);
+   const float*bb=b+(size_t)z*n;
+   for(int j=0;j<q;j++){
+    __m256 v=_mm256_loadu_ps(bb+8*j);
+    x[j]=_mm256_fmadd_ps(aa,v,x[j]);y[j]=_mm256_fmadd_ps(ab,v,y[j]);
+   }
+   __m128 v=_mm_loadu_ps(bb+n-4);
+   __m256 vv=_mm256_insertf128_ps(_mm256_castps128_ps256(v),v,1);
+   __m256 av=_mm256_blend_ps(aa,ab,0xf0);
+   tail=_mm256_fmadd_ps(av,vv,tail);
+  }
+  for(int j=0;j<q;j++){_mm256_storeu_ps(c+(size_t)i*n+8*j,x[j]);_mm256_storeu_ps(c+(size_t)(i+1)*n+8*j,y[j]);}
+  _mm_storeu_ps(c+(size_t)i*n+n-4,_mm256_castps256_ps128(tail));
+  _mm_storeu_ps(c+(size_t)(i+1)*n+n-4,_mm256_extractf128_ps(tail,1));
+ }
+ if(i<m)for(int j=0;j<n;j++){float z=0;for(int t=0;t<k;t++)z+=a[(size_t)i*k+t]*b[(size_t)t*n+j];c[(size_t)i*n+j]=z;}
+ return 1;
+}
+
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+ if(PAIR_TAIL && pair_tail(A,B,C,M,N,K))return;
 #if TURN8
  if(turn8(A,B,C,M,N,K))return;
 #endif

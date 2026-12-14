@@ -1,0 +1,5 @@
+# Iteration 039 — paired SIMD tails
+
+Previous runs completed: traversal 49418342430 Intel PROXY_ONLY, every tested traversal slower than B-only. Asymmetric fusion 49418604654 AMD 9V74 PROXY_ONLY, short B 131.58 at 2048 vs B-only 127.08/132.05, control drift too high. K8 transfer 49418851401 Intel PROXY_ONLY, 8x32x8 transfer 84.71 vs matched no-transfer 80.68; 4x16x8 77.48 vs 74.39, other shapes mostly neutral. No target architecture evidence for these three.
+
+Implement idea 19 [U-20261212-364](https://github.com/555tery/quandle-orbit-series/issues/108#issuecomment-7349360626). For N=8q+r (1<=r<=4, q<=4), compute all q full vectors for each of two rows and one shared tail vector: duplicate last 4 B values in both halves, blend two A broadcasts. Overlapping lanes have identical ordered FMA products; tail writes stay inside row. Odd M scalar fallback. Symbolic coverage for 640 shapes; 32 pinned protocol measurements comparing RECT_PORTFOLIO=1 and PAIR_TAIL=1, synthetic shapes not verified official mixed distribution. No official POST.
