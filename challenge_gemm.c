@@ -3455,6 +3455,77 @@ static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,i
   ta=aa[0];aa[0]=aa[2];aa[2]=ta;ta=aa[1];aa[1]=aa[3];aa[3]=ta;
   tc=cc[0];cc[0]=cc[2];cc[2]=tc;tc=cc[1];cc[1]=cc[3];cc[3]=tc;
  }
+ if(STABLE_TREE>=7){
+ {
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++)x[(size_t)i*h+j]=aa[1][(size_t)i*as+j]-aa[3][(size_t)i*as+j];
+ const float *ap=x;int as0=h;
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[2][(size_t)i*bs+j]-bb[3][(size_t)i*bs+j];
+ const float *bp=y;int bs0=h;
+ stable_rec(ap,bp,cc[2],h,as0,bs0,cs,depth-1,0,(30u>>3)&1u,next);
+ }
+ {
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++)x[(size_t)i*h+j]=aa[0][(size_t)i*as+j]-aa[2][(size_t)i*as+j];
+ const float *ap=x;int as0=h;
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[0][(size_t)i*bs+j]-bb[1][(size_t)i*bs+j];
+ const float *bp=y;int bs0=h;
+ stable_rec(ap,bp,cc[1],h,as0,bs0,cs,depth-1,0,(30u>>4)&1u,next);
+ }
+ {
+ const float *ap=aa[1];int as0=as;
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[0][(size_t)i*bs+j]-bb[2][(size_t)i*bs+j];
+ const float *bp=y;int bs0=h;
+ stable_rec(ap,bp,cc[0],h,as0,bs0,cs,depth-1,0,(30u>>1)&1u,next);
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++){
+  float z=cc[0][(size_t)i*cs+j];
+  cc[2][(size_t)i*cs+j]+=z;
+ }
+ }
+ {
+ const float *ap=aa[2];int as0=as;
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[1][(size_t)i*bs+j]-bb[3][(size_t)i*bs+j];
+ const float *bp=y;int bs0=h;
+ stable_rec(ap,bp,cc[3],h,as0,bs0,cs,depth-1,0,(30u>>2)&1u,next);
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++){
+  float z=cc[3][(size_t)i*cs+j];
+  cc[1][(size_t)i*cs+j]-=z;
+ }
+ }
+ {
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++)x[(size_t)i*h+j]=aa[1][(size_t)i*as+j]+aa[2][(size_t)i*as+j];
+ const float *ap=x;int as0=h;
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[0][(size_t)i*bs+j]-bb[3][(size_t)i*bs+j];
+ const float *bp=y;int bs0=h;
+ stable_rec(ap,bp,p,h,as0,bs0,h,depth-1,0,(30u>>5)&1u,next);
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++){
+  float z=p[(size_t)i*h+j];
+  cc[1][(size_t)i*cs+j]+=z;
+  cc[2][(size_t)i*cs+j]-=z;
+ }
+ }
+ {
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++)x[(size_t)i*h+j]=aa[0][(size_t)i*as+j]+aa[1][(size_t)i*as+j];
+ const float *ap=x;int as0=h;
+ const float *bp=bb[0];int bs0=bs;
+ stable_rec(ap,bp,p,h,as0,bs0,h,depth-1,0,(30u>>0)&1u,next);
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++){
+  float z=p[(size_t)i*h+j];
+  cc[0][(size_t)i*cs+j]=z-cc[0][(size_t)i*cs+j];
+  cc[1][(size_t)i*cs+j]=z-cc[1][(size_t)i*cs+j];
+ }
+ }
+ {
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++)x[(size_t)i*h+j]=aa[2][(size_t)i*as+j]+aa[3][(size_t)i*as+j];
+ const float *ap=x;int as0=h;
+ const float *bp=bb[3];int bs0=bs;
+ stable_rec(ap,bp,p,h,as0,bs0,h,depth-1,0,(30u>>6)&1u,next);
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++){
+  float z=p[(size_t)i*h+j];
+  cc[2][(size_t)i*cs+j]=z-cc[2][(size_t)i*cs+j];
+  cc[3][(size_t)i*cs+j]+=z;
+ }
+ }
+ return;
+ }
  {
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)x[(size_t)i*h+j]=aa[0][(size_t)i*as+j]-aa[2][(size_t)i*as+j];
  const float *ap=x;int as0=h;
@@ -3515,7 +3586,7 @@ static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,i
 static int stable_gemm(const float*a,const float*b,float*c,int n){
  if(n<512||n%64)return 0;
  float *w=malloc(((size_t)n*n+32)*sizeof(float));if(!w)return 0;
- stable_rec(a,b,c,n,n,n,n,(STABLE_TREE==1||STABLE_TREE==6)?4:STABLE_TREE==5?6:5,1,0,w);free(w);return 1;
+ stable_rec(a,b,c,n,n,n,n,(STABLE_TREE==1||STABLE_TREE==6||STABLE_TREE==7)?4:(STABLE_TREE==5||STABLE_TREE==9)?6:5,1,0,w);free(w);return 1;
 }
 #endif
 
