@@ -1,5 +1,8 @@
 {
   "size": 2048,
   "depth": 4,
-  "orbit": 7
+  "orbit": 1,
+  "tile": 16,
+  "pattern": 585,
+  "alt": 0
 }

@@ -5,12 +5,12 @@ on:
       size:
         description: Target size
         type: choice
-        options: ['1024', '2048']
+        options: ['512', '1024', '2048']
         default: '2048'
       depth:
         description: Recursion depth
         type: choice
-        options: ['2', '3', '4']
+        options: ['2', '3', '4', '5']
         default: '3'
       orbit:
         description: Coordinate orbit
@@ -29,7 +29,7 @@ concurrency:
 jobs:
   submit:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       AUTOPRIZE_AUTHOR: ${{ vars.AUTOPRIZE_AUTHOR || '555tery' }}
       CONTACT_CONFIGURED: ${{ secrets.AUTOPRIZE_CONTACT != '' }}
@@ -50,17 +50,22 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/submit.yml/runs?per_page=30" > /tmp/runs.json
           python3 - <<'PY'
-          import os, json, datetime
+          import os, json, datetime, time, math
+          wait=0
           now=datetime.datetime.now(datetime.timezone.utc)
           for run in json.load(open('/tmp/runs.json'))['workflow_runs']:
               if str(run['id'])==os.environ['GITHUB_RUN_ID']:
                   continue
               if run['status']!='completed':
                   continue
-              if (now-datetime.datetime.fromisoformat(run['updated_at'].replace('Z','+00:00'))).total_seconds()<600:
-                  raise SystemExit('Submission cooldown: previous run ended less than ten minutes ago. No POST made.')
+              elapsed=(now-datetime.datetime.fromisoformat(run['updated_at'].replace('Z','+00:00'))).total_seconds()
+              wait=max(wait,math.ceil(600-elapsed))
           if int(os.environ.get('GITHUB_RUN_ATTEMPT','1'))!=1:
               raise SystemExit('No repeat attempts: verify standings and queue a fresh candidate instead.')
+          if wait>600: raise SystemExit('Unexpected timestamp; no POST made.')
+          if wait>0:
+              print(f'Conservative submission cooldown: {wait} seconds',flush=True)
+              time.sleep(wait)
           PY
       - name: Build candidate configuration
         run: |
@@ -71,10 +76,12 @@ jobs:
           else:
               c=json.loads(pathlib.Path('submission.json').read_text())
           n,d,o=(c[k] for k in ('size','depth','orbit'))
-          assert n in (1024,2048) and d in (2,3,4) and o in range(8)
-          pathlib.Path('candidate.c').write_text(f'#define DEPTH {d}\n#define ORBIT {o}\n#define LEAF 128\n'+pathlib.Path('challenge_gemm.c').read_text())
+          tile,pattern,alt=(c.get(k,0) for k in ('tile','pattern','alt'))
+          assert n in (512,1024,2048) and d in (2,3,4,5) and o in range(8)
+          assert tile in (0,16,24) and isinstance(pattern,int) and 0<=pattern<8**d and alt in (0,1)
+          pathlib.Path('candidate.c').write_text(f'#define DEPTH {d}\n#define ORBIT {o}\n#define LEAF 128\n#define PACKED_TILE {tile}\n#define ORBIT_PATTERN {pattern}\n#define ALT_BASIS {alt}\n'+pathlib.Path('challenge_gemm.c').read_text())
           with open(os.environ['GITHUB_ENV'],'a') as f:
-              f.write(f'SIZE={n}\nDEPTH={d}\nORBIT={o}\n')
+              f.write(f'SIZE={n}\nDEPTH={d}\nORBIT={o}\nALT={alt}\nTILE={tile}\nPATTERN={pattern}\n')
           PY
       - name: Dependencies
         run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
@@ -84,6 +91,7 @@ jobs:
           OMP_NUM_THREADS: '1'
         run: |
           python3 verify_orbit.py
+          if [ "$ALT" = 1 ]; then python3 verify_alternative.py; fi
           cc -O3 -march=native -ffast-math -c candidate.c -o /tmp/kernel.o
           cc -O2 bench.c /tmp/kernel.o -lopenblas -lm -o /tmp/bench
           /tmp/bench
@@ -92,7 +100,7 @@ jobs:
       - name: Send one official submission
         env:
           AUTOPRIZE_CONTACT: ${{ secrets.AUTOPRIZE_CONTACT }}
-        run: python3 submit.py "$SIZE" candidate.c "orbit-winograd-d${DEPTH}-o${ORBIT}-${GITHUB_SHA:0:8}"
+        run: python3 submit.py "$SIZE" candidate.c "orbit-gemm-d${DEPTH}-o${ORBIT}-p${PATTERN}-t${TILE}-a${ALT}-${GITHUB_SHA:0:8}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
