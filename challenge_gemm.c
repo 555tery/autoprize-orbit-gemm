@@ -1068,16 +1068,25 @@ static void fused_node(const float *a11,const float *a12,const float *a21,const 
 #define AB_FUSED 0
 #endif
 static void ab_sub(const float *a,const float *b,float *c,int n,int as,int bs,int cs,int d,float *w);
-static void rec(const float *a,const float *b,float *c,int n,int as,int bs,int cs,int depth,float *w,float *hy){
+#ifndef BRANCH_WEIGHT
+#define BRANCH_WEIGHT 0
+#endif
+#ifndef BRANCH_ORIENT
+#define BRANCH_ORIENT 0
+#endif
+/* The path weight is the product of the local absolute coefficient
+   norms. Only the last level can be pruned by this policy. */
+static void rec(const float *a,const float *b,float *c,int n,int as,int bs,int cs,int depth,float *w,float *hy,unsigned weight,unsigned branch){
  if(HYBRID_CUTOFF && hy && n<=HYBRID_CUTOFF && depth>=2 && n>=2*LEAF && n%4==0){
   int dd=0,h0=n;
   while(dd<depth&&h0>=LEAF&&!(h0&1)){dd++;h0/=2;}
   if(dd>=2){ab_sub(a,b,c,n,as,bs,cs,dd,hy);return;}
  }
- if(depth==0||n<LEAF||(n&1)){base(a,b,c,n,n,n,as,bs,cs);return;}
+ if((BRANCH_WEIGHT && depth==1 && weight>BRANCH_WEIGHT)||depth==0||n<LEAF||(n&1)){base(a,b,c,n,n,n,as,bs,cs);return;}
  int h=n/2;size_t q=(size_t)h*h;
  float *x=w,*y=x+q,*z=y+q,*p=z+q,*next=p+q;
  unsigned o=ORBIT_PATTERN ? ((unsigned)ORBIT_PATTERN >> (3*((depth-1)%10)))&7u : ORBIT;
+ if(BRANCH_ORIENT && branch){static const unsigned orbit_by_product[7]={0,5,1,4,4,5,1};o=orbit_by_product[branch-1];}
  int r=o&1,k=(o>>1)&1,t=(o>>2)&1;
  const float *a11=a+(size_t)r*h*as+k*h,*a12=a+(size_t)r*h*as+(1-k)*h;
  const float *a21=a+(size_t)(1-r)*h*as+k*h,*a22=a+(size_t)(1-r)*h*as+(1-k)*h;
@@ -1088,21 +1097,21 @@ static void rec(const float *a,const float *b,float *c,int n,int as,int bs,int c
  if(FUSE_LEAF && h<=FUSE_MAX && h>=32 && h%16==0 && (depth==1 || h<LEAF)){
   fused_node(a11,a12,a21,a22,b11,b12,b21,b22,c11,c12,c21,c22,h,as,bs,cs,p);return;
  }
- rec(a11,b11,c11,h,as,bs,cs,depth-1,next,hy);
+ rec(a11,b11,c11,h,as,bs,cs,depth-1,next,hy,weight*1u,1u);
  lin(x,a21,a22,h,as,as,1);lin(y,b12,b11,h,bs,bs,-1);
- rec(x,y,c22,h,h,h,cs,depth-1,next,hy);
+ rec(x,y,c22,h,h,h,cs,depth-1,next,hy,weight*4u,5u);
  lin(x,x,a11,h,h,as,-1);lin(y,b22,y,h,bs,h,-1);
- rec(x,y,c12,h,h,h,cs,depth-1,next,hy);
- lin(x,a12,x,h,as,h,-1);rec(x,b22,p,h,h,bs,h,depth-1,next,hy);
+ rec(x,y,c12,h,h,h,cs,depth-1,next,hy,weight*9u,6u);
+ lin(x,a12,x,h,as,h,-1);rec(x,b22,p,h,h,bs,h,depth-1,next,hy,weight*4u,3u);
  lin(x,a11,a21,h,as,as,-1);lin(z,b22,b12,h,bs,bs,-1);
- rec(x,z,c21,h,h,h,cs,depth-1,next,hy);
+ rec(x,z,c21,h,h,h,cs,depth-1,next,hy,weight*4u,7u);
  for(int i=0;i<h;i++)for(int j=0;j<h;j++){
   size_t d=(size_t)i*cs+j, e=(size_t)i*h+j;
   float u2=c11[d]+c12[d],u3=u2+c21[d],u4=u2+c22[d];
   c12[d]=u4+p[e];c21[d]=u3;c22[d]=u3+c22[d];
  }
- lin(y,y,b21,h,h,bs,-1);rec(a22,y,p,h,as,h,h,depth-1,next,hy);put(c21,p,h,cs,-1);
- rec(a12,b21,p,h,as,bs,h,depth-1,next,hy);put(c11,p,h,cs,1);
+ lin(y,y,b21,h,h,bs,-1);rec(a22,y,p,h,as,h,h,depth-1,next,hy,weight*4u,4u);put(c21,p,h,cs,-1);
+ rec(a12,b21,p,h,as,bs,h,depth-1,next,hy,weight*1u,2u);put(c11,p,h,cs,1);
 }
 
 #ifndef ALT_BASIS
@@ -2912,7 +2921,7 @@ void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
   size_t q=(size_t)N*N,normal=q*4/3+16;
   size_t h=HYBRID_CUTOFF ? (size_t)mn(N,HYBRID_CUTOFF):0, extra=h?(h*h*4+h*h/3+32):0;
   float *w=malloc((normal+extra)*sizeof(float));
-  if(w){rec(A,B,C,N,K,N,N,DEPTH,w,extra?w+normal:NULL);free(w);return;}
+  if(w){rec(A,B,C,N,K,N,N,DEPTH,w,extra?w+normal:NULL,1u,0u);free(w);return;}
  }
  base(A,B,C,M,N,K,K,N,N);
 }
