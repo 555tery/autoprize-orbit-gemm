@@ -5,7 +5,7 @@ on:
       size:
         description: Target size
         type: choice
-        options: ['512', '1024', '2048']
+        options: ['8', '16', '32', '64', '128', '256', '512', '1024', '2048']
         default: '2048'
       depth:
         description: Recursion depth
@@ -78,12 +78,14 @@ jobs:
           n,d,o=(c[k] for k in ('size','depth','orbit'))
           tile,pattern,alt=(c.get(k,0) for k in ('tile','pattern','alt'))
           fuse,leaf,out=(c.get('fuse',0),c.get('leaf',128),c.get('out',0))
-          assert n in (512,1024,2048) and d in (2,3,4,5) and o in range(8)
+          small,sxor=c.get('small',0),c.get('sxor',0)
+          assert small in range(10) and sxor in range(8)
+          assert n in (8,16,32,64,128,256,512,1024,2048) and d in (2,3,4,5) and o in range(8)
           assert tile in (0,16,24) and isinstance(pattern,int) and 0<=pattern<8**d and alt in (0,1)
           assert fuse in (0,4,6) and leaf in (64,128,256) and out in (0,1)
-          pathlib.Path('candidate.c').write_text(f'#define DEPTH {d}\n#define ORBIT {o}\n#define LEAF {leaf}\n#define FUSE_LEAF {fuse}\n#define FUSE_OUTPUT {out}\n#define PACKED_TILE {tile}\n#define ORBIT_PATTERN {pattern}\n#define ALT_BASIS {alt}\n'+pathlib.Path('challenge_gemm.c').read_text())
+          pathlib.Path('candidate.c').write_text(f'#define DEPTH {d}\n#define ORBIT {o}\n#define LEAF {leaf}\n#define FUSE_LEAF {fuse}\n#define FUSE_OUTPUT {out}\n#define SMALL_SCHEDULE {small}\n#define SMALL_XOR {sxor}\n#define PACKED_TILE {tile}\n#define ORBIT_PATTERN {pattern}\n#define ALT_BASIS {alt}\n'+pathlib.Path('challenge_gemm.c').read_text())
           with open(os.environ['GITHUB_ENV'],'a') as f:
-              f.write(f'SIZE={n}\nDEPTH={d}\nORBIT={o}\nALT={alt}\nTILE={tile}\nPATTERN={pattern}\nFUSE={fuse}\nOUT={out}\nLEAF={leaf}\n')
+              f.write(f'SIZE={n}\nDEPTH={d}\nORBIT={o}\nALT={alt}\nTILE={tile}\nPATTERN={pattern}\nFUSE={fuse}\nOUT={out}\nLEAF={leaf}\nSMALL={small}\nSXOR={sxor}\n')
           PY
       - name: Dependencies
         run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
@@ -96,6 +98,7 @@ jobs:
           if [ "$ALT" = 1 ]; then python3 verify_alternative.py; fi
           if [ "$FUSE" != 0 ]; then python3 verify_fused.py; fi
           if [ "$OUT" = 1 ]; then python3 verify_output.py; fi
+          if [ "$SMALL" != 0 ]; then python3 verify_small.py; fi
           cc -O3 -march=native -ffast-math -c candidate.c -o /tmp/kernel.o
           cc -O2 bench.c /tmp/kernel.o -lopenblas -lm -o /tmp/bench
           /tmp/bench
@@ -104,7 +107,7 @@ jobs:
       - name: Send one official submission
         env:
           AUTOPRIZE_CONTACT: ${{ secrets.AUTOPRIZE_CONTACT }}
-        run: python3 submit.py "$SIZE" candidate.c "orbit-gemm-d${DEPTH}-o${ORBIT}-p${PATTERN}-t${TILE}-a${ALT}-f${FUSE}-l${LEAF}-u${OUT}-${GITHUB_SHA:0:8}"
+        run: python3 submit.py "$SIZE" candidate.c "orbit-gemm-d${DEPTH}-o${ORBIT}-p${PATTERN}-t${TILE}-a${ALT}-f${FUSE}-l${LEAF}-u${OUT}-s${SMALL}-x${SXOR}-${GITHUB_SHA:0:8}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

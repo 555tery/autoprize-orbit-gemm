@@ -1,11 +1,13 @@
 {
-  "size": 1024,
+  "size": 16,
   "depth": 4,
-  "orbit": 2,
-  "tile": 16,
+  "orbit": 7,
+  "tile": 0,
   "pattern": 0,
   "alt": 0,
-  "fuse": 6,
+  "fuse": 0,
   "leaf": 128,
-  "out": 0
+  "out": 0,
+  "small": 9,
+  "sxor": 0
 }
