@@ -1,0 +1,102 @@
+name: Submit one tested candidate
+on:
+  workflow_dispatch:
+    inputs:
+      size:
+        description: Target size
+        type: choice
+        options: ['1024', '2048']
+        default: '2048'
+      depth:
+        description: Recursion depth
+        type: choice
+        options: ['2', '3', '4']
+        default: '3'
+      orbit:
+        description: Coordinate orbit
+        type: choice
+        options: ['0','1','2','3','4','5','6','7']
+        default: '7'
+  push:
+    branches: [main]
+    paths: [submission.json]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: autoprize-submission
+  cancel-in-progress: false
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AUTOPRIZE_AUTHOR: ${{ vars.AUTOPRIZE_AUTHOR || '555tery' }}
+      CONTACT_CONFIGURED: ${{ secrets.AUTOPRIZE_CONTACT != '' }}
+      DISPATCH_SIZE: ${{ inputs.size }}
+      DISPATCH_DEPTH: ${{ inputs.depth }}
+      DISPATCH_ORBIT: ${{ inputs.orbit }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check private contact configuration
+        run: |
+          if [ "$CONTACT_CONFIGURED" != true ]; then
+            echo "::error::Set AUTOPRIZE_CONTACT in repository Actions secrets."
+            exit 1
+          fi
+      - name: Enforce conservative cooldown
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/submit.yml/runs?per_page=30" > /tmp/runs.json
+          python3 - <<'PY'
+          import os, json, datetime
+          now=datetime.datetime.now(datetime.timezone.utc)
+          for run in json.load(open('/tmp/runs.json'))['workflow_runs']:
+              if str(run['id'])==os.environ['GITHUB_RUN_ID']:
+                  continue
+              if run['status']!='completed':
+                  continue
+              if (now-datetime.datetime.fromisoformat(run['updated_at'].replace('Z','+00:00'))).total_seconds()<600:
+                  raise SystemExit('Submission cooldown: previous run ended less than ten minutes ago. No POST made.')
+          if int(os.environ.get('GITHUB_RUN_ATTEMPT','1'))!=1:
+              raise SystemExit('No repeat attempts: verify standings and queue a fresh candidate instead.')
+          PY
+      - name: Build candidate configuration
+        run: |
+          python3 - <<'PY'
+          import os,json,pathlib
+          if os.environ['GITHUB_EVENT_NAME']=='workflow_dispatch':
+              c={k:int(os.environ['DISPATCH_'+k.upper()]) for k in ('size','depth','orbit')}
+          else:
+              c=json.loads(pathlib.Path('submission.json').read_text())
+          n,d,o=(c[k] for k in ('size','depth','orbit'))
+          assert n in (1024,2048) and d in (2,3,4) and o in range(8)
+          pathlib.Path('candidate.c').write_text(f'#define DEPTH {d}\n#define ORBIT {o}\n#define LEAF 128\n'+pathlib.Path('challenge_gemm.c').read_text())
+          with open(os.environ['GITHUB_ENV'],'a') as f:
+              f.write(f'SIZE={n}\nDEPTH={d}\nORBIT={o}\n')
+          PY
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+      - name: Validate candidate
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: |
+          python3 verify_orbit.py
+          cc -O3 -march=native -ffast-math -c candidate.c -o /tmp/kernel.o
+          cc -O2 bench.c /tmp/kernel.o -lopenblas -lm -o /tmp/bench
+          /tmp/bench
+      - name: Read rules and standings
+        run: python3 submit.py --standings > /tmp/standings.jsonl
+      - name: Send one official submission
+        env:
+          AUTOPRIZE_CONTACT: ${{ secrets.AUTOPRIZE_CONTACT }}
+        run: python3 submit.py "$SIZE" candidate.c "orbit-winograd-d${DEPTH}-o${ORBIT}-${GITHUB_SHA:0:8}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: official-result
+          path: |
+            candidate.c
+            official-verdict.json

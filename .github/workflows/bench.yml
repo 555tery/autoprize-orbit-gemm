@@ -1,0 +1,39 @@
+name: Validate and benchmark
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+      - name: Verify exact identities
+        run: python3 verify_orbit.py
+      - name: Benchmark
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: |
+          set -o pipefail
+          lscpu | tee ci-results.txt
+          cc -O2 -c bench.c -o /tmp/bench.o
+          for cfg in '0 0' '2 7' '3 7' '4 7'; do
+            read -r depth orbit <<< "$cfg"
+            echo "DEPTH=$depth ORBIT=$orbit" | tee -a ci-results.txt
+            cc -O3 -march=native -ffast-math -DDEPTH="$depth" -DORBIT="$orbit" -c challenge_gemm.c -o /tmp/kernel.o
+            cc /tmp/bench.o /tmp/kernel.o -lopenblas -lm -o /tmp/bench
+            /tmp/bench | tee -a ci-results.txt
+          done
+      - name: Read official rules and standings (GET only)
+        continue-on-error: true
+        run: python3 submit.py --standings > official-standings.jsonl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-results
+          path: |
+            ci-results.txt
+            official-standings.jsonl
