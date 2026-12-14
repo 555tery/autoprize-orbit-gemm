@@ -2878,8 +2878,17 @@ static int rect_portfolio(const float *a,const float *b,float *c,int m,int n,int
 #if RETAIN8
 #include "retain8_generated.h"
 #endif
+#ifndef STITCH64
+#define STITCH64 0
+#endif
+#if STITCH64
+#include "stitch64_generated.h"
+#endif
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+#if STITCH64
+ if(M==64&&N==64&&K==64){stitch64(A,B,C);return;}
+#endif
 #if RETAIN8
  if(M==8&&N==8&&K==8){retain8(A,B,C);return;}
 #endif
