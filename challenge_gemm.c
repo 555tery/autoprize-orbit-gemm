@@ -2266,8 +2266,142 @@ static void match8(const float *a,const float *b,float *c){
  }
 }
 
+#ifndef DIAG_TILE
+#define DIAG_TILE 0
+#endif
+/* Diagonal accumulators on the translation group (Z/2)^2.
+   Within each 4-row group D_v[h,t] represents C[t,4*h+(t xor v)]. */
+static inline __attribute__((always_inline)) void diag_store(__m256 d0,__m256 d1,__m256 d2,__m256 d3,float *c,int cs){
+ __m256 a=_mm256_unpacklo_ps(d0,d1),b=_mm256_unpackhi_ps(d0,d1),e=_mm256_unpacklo_ps(d2,d3),f=_mm256_unpackhi_ps(d2,d3);
+ __m256 t0=_mm256_shuffle_ps(a,e,0x44),t1=_mm256_shuffle_ps(a,e,0xee),t2=_mm256_shuffle_ps(b,f,0x44),t3=_mm256_shuffle_ps(b,f,0xee);
+ _mm256_storeu_ps(c,t0);
+ _mm256_storeu_ps(c+(size_t)cs,_mm256_permute_ps(t1,0xb1));
+ _mm256_storeu_ps(c+(size_t)2*cs,_mm256_permute_ps(t2,0x4e));
+ _mm256_storeu_ps(c+(size_t)3*cs,_mm256_permute_ps(t3,0x1b));
+}
+static inline __attribute__((always_inline)) void diag4(const float *a,const float *b,float *c,int bs,int cs,int k,int add){
+__m256 d0_0=_mm256_setzero_ps();
+__m256 d0_1=_mm256_setzero_ps();
+__m256 d0_2=_mm256_setzero_ps();
+__m256 d0_3=_mm256_setzero_ps();
+for(int z=0;z<k;z++){
+__m256 a0=_mm256_broadcast_ps((const __m128*)(a+(size_t)z*4+0));
+__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs);
+d0_0=_mm256_fmadd_ps(a0,b0,d0_0);
+b0=_mm256_permute_ps(b0,0xb1);
+d0_1=_mm256_fmadd_ps(a0,b0,d0_1);
+b0=_mm256_permute_ps(b0,0x4e);
+d0_3=_mm256_fmadd_ps(a0,b0,d0_3);
+b0=_mm256_permute_ps(b0,0xb1);
+d0_2=_mm256_fmadd_ps(a0,b0,d0_2);
+}
+if(!add)diag_store(d0_0,d0_1,d0_2,d0_3,c+(size_t)0*cs,cs);else{
+_Alignas(32) float tmp[32];diag_store(d0_0,d0_1,d0_2,d0_3,tmp,8);
+for(int t=0;t<4;t++){float *p=c+(size_t)(0+t)*cs;_mm256_storeu_ps(p,_mm256_add_ps(_mm256_loadu_ps(p),_mm256_load_ps(tmp+8*t)));}}
+}
+static inline __attribute__((always_inline)) void diag8(const float *a,const float *b,float *c,int bs,int cs,int k,int add){
+__m256 d0_0=_mm256_setzero_ps();
+__m256 d0_1=_mm256_setzero_ps();
+__m256 d0_2=_mm256_setzero_ps();
+__m256 d0_3=_mm256_setzero_ps();
+__m256 d1_0=_mm256_setzero_ps();
+__m256 d1_1=_mm256_setzero_ps();
+__m256 d1_2=_mm256_setzero_ps();
+__m256 d1_3=_mm256_setzero_ps();
+for(int z=0;z<k;z++){
+__m256 a0=_mm256_broadcast_ps((const __m128*)(a+(size_t)z*8+0));
+__m256 a1=_mm256_broadcast_ps((const __m128*)(a+(size_t)z*8+4));
+__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs);
+d0_0=_mm256_fmadd_ps(a0,b0,d0_0);
+d1_0=_mm256_fmadd_ps(a1,b0,d1_0);
+b0=_mm256_permute_ps(b0,0xb1);
+d0_1=_mm256_fmadd_ps(a0,b0,d0_1);
+d1_1=_mm256_fmadd_ps(a1,b0,d1_1);
+b0=_mm256_permute_ps(b0,0x4e);
+d0_3=_mm256_fmadd_ps(a0,b0,d0_3);
+d1_3=_mm256_fmadd_ps(a1,b0,d1_3);
+b0=_mm256_permute_ps(b0,0xb1);
+d0_2=_mm256_fmadd_ps(a0,b0,d0_2);
+d1_2=_mm256_fmadd_ps(a1,b0,d1_2);
+}
+if(!add)diag_store(d0_0,d0_1,d0_2,d0_3,c+(size_t)0*cs,cs);else{
+_Alignas(32) float tmp[32];diag_store(d0_0,d0_1,d0_2,d0_3,tmp,8);
+for(int t=0;t<4;t++){float *p=c+(size_t)(0+t)*cs;_mm256_storeu_ps(p,_mm256_add_ps(_mm256_loadu_ps(p),_mm256_load_ps(tmp+8*t)));}}
+if(!add)diag_store(d1_0,d1_1,d1_2,d1_3,c+(size_t)4*cs,cs);else{
+_Alignas(32) float tmp[32];diag_store(d1_0,d1_1,d1_2,d1_3,tmp,8);
+for(int t=0;t<4;t++){float *p=c+(size_t)(4+t)*cs;_mm256_storeu_ps(p,_mm256_add_ps(_mm256_loadu_ps(p),_mm256_load_ps(tmp+8*t)));}}
+}
+static inline __attribute__((always_inline)) void diag12(const float *a,const float *b,float *c,int bs,int cs,int k,int add){
+__m256 d0_0=_mm256_setzero_ps();
+__m256 d0_1=_mm256_setzero_ps();
+__m256 d0_2=_mm256_setzero_ps();
+__m256 d0_3=_mm256_setzero_ps();
+__m256 d1_0=_mm256_setzero_ps();
+__m256 d1_1=_mm256_setzero_ps();
+__m256 d1_2=_mm256_setzero_ps();
+__m256 d1_3=_mm256_setzero_ps();
+__m256 d2_0=_mm256_setzero_ps();
+__m256 d2_1=_mm256_setzero_ps();
+__m256 d2_2=_mm256_setzero_ps();
+__m256 d2_3=_mm256_setzero_ps();
+for(int z=0;z<k;z++){
+__m256 a0=_mm256_broadcast_ps((const __m128*)(a+(size_t)z*12+0));
+__m256 a1=_mm256_broadcast_ps((const __m128*)(a+(size_t)z*12+4));
+__m256 a2=_mm256_broadcast_ps((const __m128*)(a+(size_t)z*12+8));
+__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs);
+d0_0=_mm256_fmadd_ps(a0,b0,d0_0);
+d1_0=_mm256_fmadd_ps(a1,b0,d1_0);
+d2_0=_mm256_fmadd_ps(a2,b0,d2_0);
+b0=_mm256_permute_ps(b0,0xb1);
+d0_1=_mm256_fmadd_ps(a0,b0,d0_1);
+d1_1=_mm256_fmadd_ps(a1,b0,d1_1);
+d2_1=_mm256_fmadd_ps(a2,b0,d2_1);
+b0=_mm256_permute_ps(b0,0x4e);
+d0_3=_mm256_fmadd_ps(a0,b0,d0_3);
+d1_3=_mm256_fmadd_ps(a1,b0,d1_3);
+d2_3=_mm256_fmadd_ps(a2,b0,d2_3);
+b0=_mm256_permute_ps(b0,0xb1);
+d0_2=_mm256_fmadd_ps(a0,b0,d0_2);
+d1_2=_mm256_fmadd_ps(a1,b0,d1_2);
+d2_2=_mm256_fmadd_ps(a2,b0,d2_2);
+}
+if(!add)diag_store(d0_0,d0_1,d0_2,d0_3,c+(size_t)0*cs,cs);else{
+_Alignas(32) float tmp[32];diag_store(d0_0,d0_1,d0_2,d0_3,tmp,8);
+for(int t=0;t<4;t++){float *p=c+(size_t)(0+t)*cs;_mm256_storeu_ps(p,_mm256_add_ps(_mm256_loadu_ps(p),_mm256_load_ps(tmp+8*t)));}}
+if(!add)diag_store(d1_0,d1_1,d1_2,d1_3,c+(size_t)4*cs,cs);else{
+_Alignas(32) float tmp[32];diag_store(d1_0,d1_1,d1_2,d1_3,tmp,8);
+for(int t=0;t<4;t++){float *p=c+(size_t)(4+t)*cs;_mm256_storeu_ps(p,_mm256_add_ps(_mm256_loadu_ps(p),_mm256_load_ps(tmp+8*t)));}}
+if(!add)diag_store(d2_0,d2_1,d2_2,d2_3,c+(size_t)8*cs,cs);else{
+_Alignas(32) float tmp[32];diag_store(d2_0,d2_1,d2_2,d2_3,tmp,8);
+for(int t=0;t<4;t++){float *p=c+(size_t)(8+t)*cs;_mm256_storeu_ps(p,_mm256_add_ps(_mm256_loadu_ps(p),_mm256_load_ps(tmp+8*t)));}}
+}
+static int diag_rect(const float *a,const float *b,float *c,int m,int n,int k){
+ if(k<16||m<4||n<8)return 0;
+ _Alignas(64) float ap[12*KC];
+ int r=DIAG_TILE==1?8:DIAG_TILE==2?12:4;
+ int i=0;
+ for(;i+4<=m;){
+   int h=(m-i>=r)?r:4;
+   for(int kk=0;kk<k;kk+=KC){
+     int nk=mn(KC,k-kk);
+     for(int z=0;z<nk;z++)for(int t=0;t<h;t++)ap[(size_t)z*h+t]=a[(size_t)(i+t)*k+kk+z];
+     for(int j=0;j+8<=n;j+=8){
+       float *out=c+(size_t)i*n+j;const float *bb=b+(size_t)kk*n+j;
+       if(h==12)diag12(ap,bb,out,n,n,nk,kk!=0);
+       else if(h==8)diag8(ap,bb,out,n,n,nk,kk!=0);
+       else diag4(ap,bb,out,n,n,nk,kk!=0);
+     }
+   }
+   for(int j=n&~7;j<n;j++)for(int t=0;t<h;t++){float x=0;for(int z=0;z<k;z++)x+=a[(size_t)(i+t)*k+z]*b[(size_t)z*n+j];c[(size_t)(i+t)*n+j]=x;}
+   i+=h;
+ }
+ if(i<m)base(a+(size_t)i*k,b,c+(size_t)i*n,m-i,n,k,k,n,n);
+ return 1;
+}
+
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+ if(DIAG_TILE && diag_rect(A,B,C,M,N,K))return;
  if(MATCH8 && M==8 && N==8 && K==8){match8(A,B,C);return;}
 #if COVER_DP
  if(M==N&&N==K){switch(N){case 64:cover64(A,B,C);return;case 128:cover128(A,B,C);return;case 256:cover256(A,B,C);return;}}
