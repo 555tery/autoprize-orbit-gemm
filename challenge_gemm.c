@@ -2647,8 +2647,234 @@ static int phase_rect(const float *a,const float *b,float *c,int m,int n,int k){
  switch(n){case 1:ph1(a,b,c,m,k);return 1;case 2:ph2(a,b,c,m,k);return 1;case 3:ph3(a,b,c,m,k);return 1;case 4:ph4(a,b,c,m,k);return 1;case 5:ph5(a,b,c,m,k);return 1;case 6:ph6(a,b,c,m,k);return 1;case 7:ph7(a,b,c,m,k);return 1;default:return 0;}
 }
 
+#ifndef RECT_PORTFOLIO
+#define RECT_PORTFOLIO 0
+#endif
+/* Exact strip cover with adaptive panel retention. No reads beyond tails. */
+static inline __attribute__((always_inline)) void rp3_32(const float *a,const float *b,float *c,int as,int bs,int cs,int k,int add){
+__m256 t0_0=add?_mm256_loadu_ps(c+(size_t)0*cs+0):_mm256_setzero_ps();
+__m256 t0_1=add?_mm256_loadu_ps(c+(size_t)0*cs+8):_mm256_setzero_ps();
+__m256 t0_2=add?_mm256_loadu_ps(c+(size_t)0*cs+16):_mm256_setzero_ps();
+__m256 t0_3=add?_mm256_loadu_ps(c+(size_t)0*cs+24):_mm256_setzero_ps();
+__m256 t1_0=add?_mm256_loadu_ps(c+(size_t)1*cs+0):_mm256_setzero_ps();
+__m256 t1_1=add?_mm256_loadu_ps(c+(size_t)1*cs+8):_mm256_setzero_ps();
+__m256 t1_2=add?_mm256_loadu_ps(c+(size_t)1*cs+16):_mm256_setzero_ps();
+__m256 t1_3=add?_mm256_loadu_ps(c+(size_t)1*cs+24):_mm256_setzero_ps();
+__m256 t2_0=add?_mm256_loadu_ps(c+(size_t)2*cs+0):_mm256_setzero_ps();
+__m256 t2_1=add?_mm256_loadu_ps(c+(size_t)2*cs+8):_mm256_setzero_ps();
+__m256 t2_2=add?_mm256_loadu_ps(c+(size_t)2*cs+16):_mm256_setzero_ps();
+__m256 t2_3=add?_mm256_loadu_ps(c+(size_t)2*cs+24):_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*as+z);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*as+z);
+__m256 a2=_mm256_broadcast_ss(a+(size_t)2*as+z);
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+0);
+t0_0=_mm256_fmadd_ps(a0,b0,t0_0);
+t1_0=_mm256_fmadd_ps(a1,b0,t1_0);
+t2_0=_mm256_fmadd_ps(a2,b0,t2_0);
+}
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+8);
+t0_1=_mm256_fmadd_ps(a0,b0,t0_1);
+t1_1=_mm256_fmadd_ps(a1,b0,t1_1);
+t2_1=_mm256_fmadd_ps(a2,b0,t2_1);
+}
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+16);
+t0_2=_mm256_fmadd_ps(a0,b0,t0_2);
+t1_2=_mm256_fmadd_ps(a1,b0,t1_2);
+t2_2=_mm256_fmadd_ps(a2,b0,t2_2);
+}
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+24);
+t0_3=_mm256_fmadd_ps(a0,b0,t0_3);
+t1_3=_mm256_fmadd_ps(a1,b0,t1_3);
+t2_3=_mm256_fmadd_ps(a2,b0,t2_3);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*cs+0,t0_0);
+_mm256_storeu_ps(c+(size_t)0*cs+8,t0_1);
+_mm256_storeu_ps(c+(size_t)0*cs+16,t0_2);
+_mm256_storeu_ps(c+(size_t)0*cs+24,t0_3);
+_mm256_storeu_ps(c+(size_t)1*cs+0,t1_0);
+_mm256_storeu_ps(c+(size_t)1*cs+8,t1_1);
+_mm256_storeu_ps(c+(size_t)1*cs+16,t1_2);
+_mm256_storeu_ps(c+(size_t)1*cs+24,t1_3);
+_mm256_storeu_ps(c+(size_t)2*cs+0,t2_0);
+_mm256_storeu_ps(c+(size_t)2*cs+8,t2_1);
+_mm256_storeu_ps(c+(size_t)2*cs+16,t2_2);
+_mm256_storeu_ps(c+(size_t)2*cs+24,t2_3);
+}
+static inline __attribute__((always_inline)) void rp4_24(const float *a,const float *b,float *c,int as,int bs,int cs,int k,int add){
+__m256 t0_0=add?_mm256_loadu_ps(c+(size_t)0*cs+0):_mm256_setzero_ps();
+__m256 t0_1=add?_mm256_loadu_ps(c+(size_t)0*cs+8):_mm256_setzero_ps();
+__m256 t0_2=add?_mm256_loadu_ps(c+(size_t)0*cs+16):_mm256_setzero_ps();
+__m256 t1_0=add?_mm256_loadu_ps(c+(size_t)1*cs+0):_mm256_setzero_ps();
+__m256 t1_1=add?_mm256_loadu_ps(c+(size_t)1*cs+8):_mm256_setzero_ps();
+__m256 t1_2=add?_mm256_loadu_ps(c+(size_t)1*cs+16):_mm256_setzero_ps();
+__m256 t2_0=add?_mm256_loadu_ps(c+(size_t)2*cs+0):_mm256_setzero_ps();
+__m256 t2_1=add?_mm256_loadu_ps(c+(size_t)2*cs+8):_mm256_setzero_ps();
+__m256 t2_2=add?_mm256_loadu_ps(c+(size_t)2*cs+16):_mm256_setzero_ps();
+__m256 t3_0=add?_mm256_loadu_ps(c+(size_t)3*cs+0):_mm256_setzero_ps();
+__m256 t3_1=add?_mm256_loadu_ps(c+(size_t)3*cs+8):_mm256_setzero_ps();
+__m256 t3_2=add?_mm256_loadu_ps(c+(size_t)3*cs+16):_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+0);
+__m256 b1=_mm256_loadu_ps(b+(size_t)z*bs+8);
+__m256 b2=_mm256_loadu_ps(b+(size_t)z*bs+16);
+{__m256 a0=_mm256_broadcast_ss(a+(size_t)0*as+z);
+t0_0=_mm256_fmadd_ps(a0,b0,t0_0);
+t0_1=_mm256_fmadd_ps(a0,b1,t0_1);
+t0_2=_mm256_fmadd_ps(a0,b2,t0_2);
+}
+{__m256 a0=_mm256_broadcast_ss(a+(size_t)1*as+z);
+t1_0=_mm256_fmadd_ps(a0,b0,t1_0);
+t1_1=_mm256_fmadd_ps(a0,b1,t1_1);
+t1_2=_mm256_fmadd_ps(a0,b2,t1_2);
+}
+{__m256 a0=_mm256_broadcast_ss(a+(size_t)2*as+z);
+t2_0=_mm256_fmadd_ps(a0,b0,t2_0);
+t2_1=_mm256_fmadd_ps(a0,b1,t2_1);
+t2_2=_mm256_fmadd_ps(a0,b2,t2_2);
+}
+{__m256 a0=_mm256_broadcast_ss(a+(size_t)3*as+z);
+t3_0=_mm256_fmadd_ps(a0,b0,t3_0);
+t3_1=_mm256_fmadd_ps(a0,b1,t3_1);
+t3_2=_mm256_fmadd_ps(a0,b2,t3_2);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*cs+0,t0_0);
+_mm256_storeu_ps(c+(size_t)0*cs+8,t0_1);
+_mm256_storeu_ps(c+(size_t)0*cs+16,t0_2);
+_mm256_storeu_ps(c+(size_t)1*cs+0,t1_0);
+_mm256_storeu_ps(c+(size_t)1*cs+8,t1_1);
+_mm256_storeu_ps(c+(size_t)1*cs+16,t1_2);
+_mm256_storeu_ps(c+(size_t)2*cs+0,t2_0);
+_mm256_storeu_ps(c+(size_t)2*cs+8,t2_1);
+_mm256_storeu_ps(c+(size_t)2*cs+16,t2_2);
+_mm256_storeu_ps(c+(size_t)3*cs+0,t3_0);
+_mm256_storeu_ps(c+(size_t)3*cs+8,t3_1);
+_mm256_storeu_ps(c+(size_t)3*cs+16,t3_2);
+}
+static inline __attribute__((always_inline)) void rp1_32(const float *a,const float *b,float *c,int as,int bs,int cs,int k,int add){
+__m256 t0_0=add?_mm256_loadu_ps(c+(size_t)0*cs+0):_mm256_setzero_ps();
+__m256 t0_1=add?_mm256_loadu_ps(c+(size_t)0*cs+8):_mm256_setzero_ps();
+__m256 t0_2=add?_mm256_loadu_ps(c+(size_t)0*cs+16):_mm256_setzero_ps();
+__m256 t0_3=add?_mm256_loadu_ps(c+(size_t)0*cs+24):_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*as+z);
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+0);
+t0_0=_mm256_fmadd_ps(a0,b0,t0_0);
+}
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+8);
+t0_1=_mm256_fmadd_ps(a0,b0,t0_1);
+}
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+16);
+t0_2=_mm256_fmadd_ps(a0,b0,t0_2);
+}
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+24);
+t0_3=_mm256_fmadd_ps(a0,b0,t0_3);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*cs+0,t0_0);
+_mm256_storeu_ps(c+(size_t)0*cs+8,t0_1);
+_mm256_storeu_ps(c+(size_t)0*cs+16,t0_2);
+_mm256_storeu_ps(c+(size_t)0*cs+24,t0_3);
+}
+static inline __attribute__((always_inline)) void rp1_24(const float *a,const float *b,float *c,int as,int bs,int cs,int k,int add){
+__m256 t0_0=add?_mm256_loadu_ps(c+(size_t)0*cs+0):_mm256_setzero_ps();
+__m256 t0_1=add?_mm256_loadu_ps(c+(size_t)0*cs+8):_mm256_setzero_ps();
+__m256 t0_2=add?_mm256_loadu_ps(c+(size_t)0*cs+16):_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*as+z);
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+0);
+t0_0=_mm256_fmadd_ps(a0,b0,t0_0);
+}
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+8);
+t0_1=_mm256_fmadd_ps(a0,b0,t0_1);
+}
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+16);
+t0_2=_mm256_fmadd_ps(a0,b0,t0_2);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*cs+0,t0_0);
+_mm256_storeu_ps(c+(size_t)0*cs+8,t0_1);
+_mm256_storeu_ps(c+(size_t)0*cs+16,t0_2);
+}
+static inline __attribute__((always_inline)) void rp1_16(const float *a,const float *b,float *c,int as,int bs,int cs,int k,int add){
+__m256 t0_0=add?_mm256_loadu_ps(c+(size_t)0*cs+0):_mm256_setzero_ps();
+__m256 t0_1=add?_mm256_loadu_ps(c+(size_t)0*cs+8):_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*as+z);
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+0);
+t0_0=_mm256_fmadd_ps(a0,b0,t0_0);
+}
+{__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs+8);
+t0_1=_mm256_fmadd_ps(a0,b0,t0_1);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*cs+0,t0_0);
+_mm256_storeu_ps(c+(size_t)0*cs+8,t0_1);
+}
+static inline void rp_tail(const float *a,const float *b,float *c,int m,int n,int k,int as,int bs,int cs){
+ __m256i mask=_mm256_cmpgt_epi32(_mm256_set1_epi32(n),_mm256_setr_epi32(0,1,2,3,4,5,6,7));
+ int i=0;
+ for(;i+4<=m;i+=4){
+  __m256 t0=_mm256_setzero_ps(),t1=t0,t2=t0,t3=t0;
+  for(int z=0;z<k;z++){
+   __m256 v=_mm256_maskload_ps(b+(size_t)z*bs,mask);
+   t0=_mm256_fmadd_ps(_mm256_broadcast_ss(a+(size_t)i*as+z),v,t0);
+   t1=_mm256_fmadd_ps(_mm256_broadcast_ss(a+(size_t)(i+1)*as+z),v,t1);
+   t2=_mm256_fmadd_ps(_mm256_broadcast_ss(a+(size_t)(i+2)*as+z),v,t2);
+   t3=_mm256_fmadd_ps(_mm256_broadcast_ss(a+(size_t)(i+3)*as+z),v,t3);
+  }
+  _mm256_maskstore_ps(c+(size_t)i*cs,mask,t0);
+  _mm256_maskstore_ps(c+(size_t)(i+1)*cs,mask,t1);
+  _mm256_maskstore_ps(c+(size_t)(i+2)*cs,mask,t2);
+  _mm256_maskstore_ps(c+(size_t)(i+3)*cs,mask,t3);
+ }
+ for(;i<m;i++){
+  __m256 t=_mm256_setzero_ps();
+  for(int z=0;z<k;z++)t=_mm256_fmadd_ps(_mm256_broadcast_ss(a+(size_t)i*as+z),_mm256_maskload_ps(b+(size_t)z*bs,mask),t);
+  _mm256_maskstore_ps(c+(size_t)i*cs,mask,t);
+ }
+}
+static inline void rp_panel(const float *a,const float *b,float *c,int m,int w,int k,int as,int bs,int cs,int add){
+ int i=0;
+#define RUN(R,F) for(;i+(R)<=m;i+=(R))F(a+(size_t)i*as,b,c+(size_t)i*cs,as,bs,cs,k,add)
+ if(w==32){RUN(3,rp3_32);RUN(1,rp1_32);}
+ else if(w==24){RUN(4,rp4_24);RUN(1,rp1_24);}
+ else if(w==16){RUN(6,uk6_16);RUN(4,uk4_16);RUN(1,rp1_16);}
+ else {RUN(8,uk8_8);RUN(1,uk1_8);}
+#undef RUN
+}
+static int rect_portfolio(const float *a,const float *b,float *c,int m,int n,int k){
+ if(m==n&&n==k)return 0;
+ if(n<=8 && phase_rect(a,b,c,m,n,k))return 1;
+ if(k<=0)return 0;
+ if(n<8){rp_tail(a,b,c,m,n,k,k,n,n);return 1;}
+ int pack=RECT_PORTFOLIO==2||(RECT_PORTFOLIO==3&&k>=96&&m>=24&&n>=24);
+ _Alignas(64) float bp[KC*32];
+ int j=0;
+ for(;j+8<=n;){
+  int rem=n-j,w=rem>=32?32:rem>=24?24:rem>=16?16:8;
+  if(!pack)rp_panel(a,b+j,c+j,m,w,k,k,n,n,0);
+  else for(int kk=0;kk<k;kk+=KC){
+   int nk=mn(KC,k-kk);
+   for(int z=0;z<nk;z++)memcpy(bp+(size_t)z*w,b+(size_t)(kk+z)*n+j,(size_t)w*sizeof(float));
+   rp_panel(a+kk,bp,c+j,m,w,nk,k,w,n,kk!=0);
+  }
+  j+=w;
+ }
+ if(j<n)rp_tail(a,b+j,c+j,m,n-j,k,k,n,n);
+ return 1;
+}
+
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+ if(RECT_PORTFOLIO && rect_portfolio(A,B,C,M,N,K))return;
  if(PHASE_RECT && phase_rect(A,B,C,M,N,K))return;
  if(DIAG_TILE && diag_rect(A,B,C,M,N,K))return;
  if(MATCH8 && M==8 && N==8 && K==8){match8(A,B,C);return;}
