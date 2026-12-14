@@ -81,6 +81,43 @@ def tile_pair(row,r,perm,order_mode,early_store,advance_b):
         for i in range(r):
             for j in range(2):store(i,j)
     return lines
+# Finite register-state model: 2r accumulator registers, 2 B halves,
+# 1 scalar scratch, and c live A groups. No register spills.
+cache_variants=[
+    ([4,4,4,4],4,0),
+    ([4,4,4,4],4,1),
+    ([6,6,4],1,0),
+    ([6,6,4],1,1),
+    ([5,5,6],3,0),
+    ([5,5,6],3,1),
+    ([4,4,4,4],2,0),
+    ([4,4,4,4],2,1),
+]
+def tile_cached(row,r,cached,mode):
+    cached=min(cached,16-2*r-3,r)
+    assert 2*r+3+cached<=16
+    br=2*r; ar=br+2; cr=ar+1
+    lines=[]
+    for block in range(0,16,4):
+        for i in range(cached):
+            lines.append(f'vbroadcastf128 {64*(row+i)+4*block}(%[a]), %%ymm{cr+i}')
+        for k in range(block,block+4):
+            for j in range(2):
+                lines.append(f'vmovups {64*k+32*j}(%[b]), %%ymm{br+j}')
+            rows=range(r) if not mode else list(range(cached,r))+list(range(cached))
+            for i in rows:
+                if i<cached:
+                    lines.append(f'vpermilps ${85*(k%4)}, %%ymm{cr+i}, %%ymm{ar}')
+                else:
+                    lines.append(f'vbroadcastss {64*(row+i)+4*k}(%[a]), %%ymm{ar}')
+                op='vmulps' if k==0 else 'vfmadd231ps'
+                for j in range(2):
+                    lines.append(f'{op} %%ymm{ar}, %%ymm{br+j}, %%ymm{2*i+j}')
+    for i in range(r):
+        for j in range(2):
+            lines.append(f'vmovups %%ymm{2*i+j}, {64*(row+i)+32*j}(%[c])')
+    return lines
+
 def emit():
     out=['/* Generated independently by generate_fixed16.py. SPDX-License-Identifier: MIT */']
     for v,(parts,mode,pipeline) in enumerate(variants,1):
@@ -103,6 +140,18 @@ def emit():
         for r in parts:
             out.append('  __asm__ volatile(')
             out.extend('    "'+line+'\\n\\t"' for line in tile_pair(row,r,order(mode),order_mode,early_store,advance_b))
+            out.append('    : : [a] "r"(a), [b] "r"(b), [c] "r"(c)')
+            out.append('    : "memory", '+', '.join(f'"ymm{k}"' for k in range(16))+');')
+            row+=r
+        out.extend(['}','#endif'])
+    for v,(parts,cached,mode) in enumerate(cache_variants,17):
+        assert sum(parts)==16
+        out.append(f'#if FIXED16 == {v}')
+        out.append('static inline __attribute__((always_inline)) void fixed16(const float *a,const float *b,float *c){')
+        row=0
+        for r in parts:
+            out.append('  __asm__ volatile(')
+            out.extend('    "'+line+'\\n\\t"' for line in tile_cached(row,r,cached,mode))
             out.append('    : : [a] "r"(a), [b] "r"(b), [c] "r"(c)')
             out.append('    : "memory", '+', '.join(f'"ymm{k}"' for k in range(16))+');')
             row+=r
