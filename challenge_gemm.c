@@ -1115,8 +1115,17 @@ if(SMALL_SCHEDULE==9 && n%16==0){for(int i=0;i<n;i+=4)for(int j=0;j<n;j+=16)sm9(
 return 0;
 }
 
+#ifndef FIXED16
+#define FIXED16 0
+#endif
+#if FIXED16
+#include "fixed16_generated.h"
+#endif
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+#if FIXED16
+ if(M==16&&N==16&&K==16){fixed16(A,B,C);return;}
+#endif
  if(SMALL_SCHEDULE && M==N && N==K && small_gemm(A,B,C,N))return;
  if(MORTON_LAYOUT && M==N && N==K && mo_gemm(A,B,C,N))return;
  if(ALT_BASIS && M==N && N==K && ab_gemm(A,B,C,N))return;
