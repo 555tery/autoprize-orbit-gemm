@@ -1,0 +1,29 @@
+name: Full-depth Boolean cube basis transform
+on:
+  push:
+    paths: [cube_sweep.py]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_CORETYPE: Zen
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+      - run: python3 verify_cube.py
+      - name: Benchmark full-depth basis transforms
+        run: |
+          set -o pipefail
+          lscpu | tee cube-results.txt
+          python3 cube_sweep.py | tee -a cube-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cube-results
+          path: cube-results.txt

@@ -1190,12 +1190,66 @@ static void ab_rec(const float *a,const float *b,float *c,int n,int d,float *w){
  ab_rec(a1,b2,p,h,d-1,next);
  for(size_t i=0;i<q;i++)c0[i]+=p[i];
 }
+
+#ifndef AB_CUBE
+#define AB_CUBE 0
+#endif
+/* Full-depth change of basis on disjoint Boolean cubes. Each leaf vector
+   is loaded/stored once. Work on at most 2^4 live vectors per cube;
+   for higher depth fall back to the previous implementation. */
+static inline int cube_morton(int i,int j,int d){
+ int z=0;for(int b=d-1;b>=0;b--)z=4*z+2*((i>>b)&1)+((j>>b)&1);return z;
+}
+static void cube_transform(float *dst,const float *src,int n,int stride,int d,int side){
+ int m=1<<d,h=n/m;size_t q=(size_t)h*h;
+ for(int fixed=0;fixed<m;fixed++){
+   int mask=side==2?fixed:(m-1)^fixed;
+   for(int root=0;root<m;root++)if(!(root&mask)){
+     int ids[16],p[16],rr[16],cc[16],bits[4],nb=0;
+     for(int b=0;b<d;b++)if(mask&(1<<b))bits[nb++]=b;
+     int count=1<<nb;
+     for(int v=0;v<count;v++){
+       int idx=root;
+       for(int b=0;b<nb;b++)if(v&(1<<b))idx|=1<<bits[b];
+       rr[v]=side==0?idx:fixed;cc[v]=side==0?fixed:idx;
+       ids[v]=cube_morton(rr[v],cc[v],d);
+       p[v]=rr[v]*h*stride+cc[v]*h;
+     }
+     for(int i=0;i<h;i++){
+       int j=0;
+       for(;j+8<=h;j+=8){
+         __m256 x[16];
+         for(int v=0;v<count;v++)x[v]=_mm256_loadu_ps(src+(side==2?(size_t)ids[v]*q+(size_t)i*h+j:(size_t)p[v]+(size_t)i*stride+j));
+         if(side==2){
+           for(int b=nb-1;b>=0;b--)for(int v=0;v<count;v++)if(!(v&(1<<b)))x[v]=_mm256_sub_ps(x[v|(1<<b)],x[v]);
+         }else{
+           for(int b=0;b<nb;b++)for(int v=0;v<count;v++)if(v&(1<<b))x[v]=side==0?_mm256_sub_ps(x[v^(1<<b)],x[v]):_mm256_sub_ps(x[v],x[v^(1<<b)]);
+         }
+         for(int v=0;v<count;v++)_mm256_storeu_ps(dst+(side==2?(size_t)p[v]+(size_t)i*stride+j:(size_t)ids[v]*q+(size_t)i*h+j),x[v]);
+       }
+       for(;j<h;j++){
+         float x[16];
+         for(int v=0;v<count;v++)x[v]=src[side==2?(size_t)ids[v]*q+(size_t)i*h+j:(size_t)p[v]+(size_t)i*stride+j];
+         if(side==2){
+           for(int b=nb-1;b>=0;b--)for(int v=0;v<count;v++)if(!(v&(1<<b)))x[v]=x[v|(1<<b)]-x[v];
+         }else{
+           for(int b=0;b<nb;b++)for(int v=0;v<count;v++)if(v&(1<<b))x[v]=side==0?x[v^(1<<b)]-x[v]:x[v]-x[v^(1<<b)];
+         }
+         for(int v=0;v<count;v++)dst[side==2?(size_t)p[v]+(size_t)i*stride+j:(size_t)ids[v]*q+(size_t)i*h+j]=x[v];
+       }
+     }
+   }
+ }
+}
+
 static void ab_sub(const float *a,const float *b,float *c,int n,int as,int bs,int cs,int d,float *w){
  size_t q=(size_t)n*n;float *aa=w,*bb=w+q,*cc=w+2*q,*ww=w+3*q;
- if(AB_FUSED){ab_encode_fused(aa,a,n,as,d,0);ab_encode_fused(bb,b,n,bs,d,1);}
+ if(AB_CUBE && d<=4){cube_transform(aa,a,n,as,d,0);cube_transform(bb,b,n,bs,d,1);}
+ else if(AB_FUSED){ab_encode_fused(aa,a,n,as,d,0);ab_encode_fused(bb,b,n,bs,d,1);}
  else {ab_encode(aa,a,n,as,d,0);ab_encode(bb,b,n,bs,d,1);}
  ab_rec(aa,bb,cc,n,d,ww);
- if(AB_FUSED)ab_decode_fused(cc,c,n,cs,d);else ab_decode(cc,c,n,cs,d);
+ if(AB_CUBE==1 && d<=4)cube_transform(c,cc,n,cs,d,2);
+ else if(AB_FUSED)ab_decode_fused(cc,c,n,cs,d);else ab_decode(cc,c,n,cs,d);
 }
 static int ab_gemm(const float *a,const float *b,float *c,int n){
  int d=0,h=n;
