@@ -3070,8 +3070,17 @@ static int r48_gemm(const float *a,const float *b,float *c,int n){
 }
 #endif
 
+#ifndef MATCH_ASM
+#define MATCH_ASM 0
+#endif
+#if MATCH_ASM
+#include "match_asm_generated.h"
+#endif
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+#if MATCH_ASM
+ if(M==8&&N==8&&K==8){match_asm(A,B,C);return;}
+#endif
 #if RANK48
  if(M==N&&N==K&&r48_gemm(A,B,C,N))return;
 #endif
