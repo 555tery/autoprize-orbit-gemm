@@ -1,0 +1,29 @@
+name: Tiny rank-seven sparse tensor sweep
+on:
+  push:
+    paths: [tiny_rank7_sweep.py]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_CORETYPE: Zen
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+      - run: python3 verify_fused.py && python3 verify_orbit.py
+      - name: Benchmark small sparse rank-seven products
+        run: |
+          set -o pipefail
+          lscpu | tee tiny-rank7-results.txt
+          python3 tiny_rank7_sweep.py | tee -a tiny-rank7-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tiny-rank7-results
+          path: tiny-rank7-results.txt

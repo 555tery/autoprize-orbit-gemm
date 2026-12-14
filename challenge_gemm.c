@@ -1121,8 +1121,331 @@ return 0;
 #if FIXED16
 #include "fixed16_generated.h"
 #endif
+#ifndef TINY_RANK7
+#define TINY_RANK7 0
+#endif
+#ifndef TINY_ROWS
+#define TINY_ROWS 4
+#endif
+/* Signed sparse forms of the rank-seven tensor evaluated on demand.
+   No packed input matrices. Constant-size products over SIMD column blocks. */
+static inline __attribute__((always_inline)) void tr4p1(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<4;i+=TINY_ROWS)for(int j=0;j<4;j+=4){
+__m128 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<4;k++){size_t bo=(size_t)k*8+j;__m128 bb=_mm_loadu_ps(b0+bo);
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*8+k;__m128 aa=_mm_set1_ps(a0[ao]);acc[u]=_mm_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm_storeu_ps(out+(size_t)(i+u)*4+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr4p2(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<4;i+=TINY_ROWS)for(int j=0;j<4;j+=4){
+__m128 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<4;k++){size_t bo=(size_t)k*8+j;__m128 bb=_mm_loadu_ps(b2+bo);
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*8+k;__m128 aa=_mm_set1_ps(a1[ao]);acc[u]=_mm_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm_storeu_ps(out+(size_t)(i+u)*4+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr4p3(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<4;i+=TINY_ROWS)for(int j=0;j<4;j+=4){
+__m128 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<4;k++){size_t bo=(size_t)k*8+j;__m128 bb=_mm_loadu_ps(b3+bo);
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*8+k;__m128 aa=_mm_set1_ps((a1[ao]-((a2[ao]+a3[ao])-a0[ao])));acc[u]=_mm_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm_storeu_ps(out+(size_t)(i+u)*4+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr4p4(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<4;i+=TINY_ROWS)for(int j=0;j<4;j+=4){
+__m128 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<4;k++){size_t bo=(size_t)k*8+j;__m128 bb=_mm_sub_ps(_mm_sub_ps(_mm_loadu_ps(b3+bo),_mm_sub_ps(_mm_loadu_ps(b1+bo),_mm_loadu_ps(b0+bo))),_mm_loadu_ps(b2+bo));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*8+k;__m128 aa=_mm_set1_ps(a3[ao]);acc[u]=_mm_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm_storeu_ps(out+(size_t)(i+u)*4+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr4p5(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<4;i+=TINY_ROWS)for(int j=0;j<4;j+=4){
+__m128 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<4;k++){size_t bo=(size_t)k*8+j;__m128 bb=_mm_sub_ps(_mm_loadu_ps(b1+bo),_mm_loadu_ps(b0+bo));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*8+k;__m128 aa=_mm_set1_ps((a2[ao]+a3[ao]));acc[u]=_mm_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm_storeu_ps(out+(size_t)(i+u)*4+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr4p6(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<4;i+=TINY_ROWS)for(int j=0;j<4;j+=4){
+__m128 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<4;k++){size_t bo=(size_t)k*8+j;__m128 bb=_mm_sub_ps(_mm_loadu_ps(b3+bo),_mm_sub_ps(_mm_loadu_ps(b1+bo),_mm_loadu_ps(b0+bo)));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*8+k;__m128 aa=_mm_set1_ps(((a2[ao]+a3[ao])-a0[ao]));acc[u]=_mm_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm_storeu_ps(out+(size_t)(i+u)*4+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr4p7(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<4;i+=TINY_ROWS)for(int j=0;j<4;j+=4){
+__m128 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<4;k++){size_t bo=(size_t)k*8+j;__m128 bb=_mm_sub_ps(_mm_loadu_ps(b3+bo),_mm_loadu_ps(b1+bo));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*8+k;__m128 aa=_mm_set1_ps((a0[ao]-a2[ao]));acc[u]=_mm_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm_storeu_ps(out+(size_t)(i+u)*4+j,acc[u]);}}
+static void tr4(const float *a,const float *b,float *c){
+const int h=4,n=8;const size_t q=16;
+const int r=ORBIT&1,k=(ORBIT>>1)&1,t=(ORBIT>>2)&1;
+const float *a0=a+(size_t)r*h*n+k*h,*a1=a+(size_t)r*h*n+(1-k)*h,*a2=a+(size_t)(1-r)*h*n+k*h,*a3=a+(size_t)(1-r)*h*n+(1-k)*h;
+const float *b0=b+(size_t)k*h*n+t*h,*b1=b+(size_t)k*h*n+(1-t)*h,*b2=b+(size_t)(1-k)*h*n+t*h,*b3=b+(size_t)(1-k)*h*n+(1-t)*h;
+float *c0=c+(size_t)r*h*n+t*h,*c1=c+(size_t)r*h*n+(1-t)*h,*c2=c+(size_t)(1-r)*h*n+t*h,*c3=c+(size_t)(1-r)*h*n+(1-t)*h;
+_Alignas(64) float p[7*16];
+tr4p1(a0,a1,a2,a3,b0,b1,b2,b3,p+0*q);
+tr4p2(a0,a1,a2,a3,b0,b1,b2,b3,p+1*q);
+tr4p3(a0,a1,a2,a3,b0,b1,b2,b3,p+2*q);
+tr4p4(a0,a1,a2,a3,b0,b1,b2,b3,p+3*q);
+tr4p5(a0,a1,a2,a3,b0,b1,b2,b3,p+4*q);
+tr4p6(a0,a1,a2,a3,b0,b1,b2,b3,p+5*q);
+tr4p7(a0,a1,a2,a3,b0,b1,b2,b3,p+6*q);
+for(int i=0;i<h;i++)for(int j=0;j<h;j++){size_t z=(size_t)i*h+j,d=(size_t)i*n+j;float u2=p[z]+p[5*q+z],u3=u2+p[6*q+z],u4=u2+p[4*q+z];c0[d]=p[z]+p[q+z];c1[d]=u4+p[2*q+z];c2[d]=u3-p[3*q+z];c3[d]=u3+p[4*q+z];}}
+static inline __attribute__((always_inline)) void tr8p1(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<8;i+=TINY_ROWS)for(int j=0;j<8;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<8;k++){size_t bo=(size_t)k*16+j;__m256 bb=_mm256_loadu_ps(b0+bo);
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*16+k;__m256 aa=_mm256_set1_ps(a0[ao]);acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*8+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr8p2(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<8;i+=TINY_ROWS)for(int j=0;j<8;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<8;k++){size_t bo=(size_t)k*16+j;__m256 bb=_mm256_loadu_ps(b2+bo);
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*16+k;__m256 aa=_mm256_set1_ps(a1[ao]);acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*8+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr8p3(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<8;i+=TINY_ROWS)for(int j=0;j<8;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<8;k++){size_t bo=(size_t)k*16+j;__m256 bb=_mm256_loadu_ps(b3+bo);
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*16+k;__m256 aa=_mm256_set1_ps((a1[ao]-((a2[ao]+a3[ao])-a0[ao])));acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*8+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr8p4(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<8;i+=TINY_ROWS)for(int j=0;j<8;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<8;k++){size_t bo=(size_t)k*16+j;__m256 bb=_mm256_sub_ps(_mm256_sub_ps(_mm256_loadu_ps(b3+bo),_mm256_sub_ps(_mm256_loadu_ps(b1+bo),_mm256_loadu_ps(b0+bo))),_mm256_loadu_ps(b2+bo));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*16+k;__m256 aa=_mm256_set1_ps(a3[ao]);acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*8+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr8p5(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<8;i+=TINY_ROWS)for(int j=0;j<8;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<8;k++){size_t bo=(size_t)k*16+j;__m256 bb=_mm256_sub_ps(_mm256_loadu_ps(b1+bo),_mm256_loadu_ps(b0+bo));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*16+k;__m256 aa=_mm256_set1_ps((a2[ao]+a3[ao]));acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*8+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr8p6(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<8;i+=TINY_ROWS)for(int j=0;j<8;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<8;k++){size_t bo=(size_t)k*16+j;__m256 bb=_mm256_sub_ps(_mm256_loadu_ps(b3+bo),_mm256_sub_ps(_mm256_loadu_ps(b1+bo),_mm256_loadu_ps(b0+bo)));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*16+k;__m256 aa=_mm256_set1_ps(((a2[ao]+a3[ao])-a0[ao]));acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*8+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr8p7(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<8;i+=TINY_ROWS)for(int j=0;j<8;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<8;k++){size_t bo=(size_t)k*16+j;__m256 bb=_mm256_sub_ps(_mm256_loadu_ps(b3+bo),_mm256_loadu_ps(b1+bo));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*16+k;__m256 aa=_mm256_set1_ps((a0[ao]-a2[ao]));acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*8+j,acc[u]);}}
+static void tr8(const float *a,const float *b,float *c){
+const int h=8,n=16;const size_t q=64;
+const int r=ORBIT&1,k=(ORBIT>>1)&1,t=(ORBIT>>2)&1;
+const float *a0=a+(size_t)r*h*n+k*h,*a1=a+(size_t)r*h*n+(1-k)*h,*a2=a+(size_t)(1-r)*h*n+k*h,*a3=a+(size_t)(1-r)*h*n+(1-k)*h;
+const float *b0=b+(size_t)k*h*n+t*h,*b1=b+(size_t)k*h*n+(1-t)*h,*b2=b+(size_t)(1-k)*h*n+t*h,*b3=b+(size_t)(1-k)*h*n+(1-t)*h;
+float *c0=c+(size_t)r*h*n+t*h,*c1=c+(size_t)r*h*n+(1-t)*h,*c2=c+(size_t)(1-r)*h*n+t*h,*c3=c+(size_t)(1-r)*h*n+(1-t)*h;
+_Alignas(64) float p[7*64];
+tr8p1(a0,a1,a2,a3,b0,b1,b2,b3,p+0*q);
+tr8p2(a0,a1,a2,a3,b0,b1,b2,b3,p+1*q);
+tr8p3(a0,a1,a2,a3,b0,b1,b2,b3,p+2*q);
+tr8p4(a0,a1,a2,a3,b0,b1,b2,b3,p+3*q);
+tr8p5(a0,a1,a2,a3,b0,b1,b2,b3,p+4*q);
+tr8p6(a0,a1,a2,a3,b0,b1,b2,b3,p+5*q);
+tr8p7(a0,a1,a2,a3,b0,b1,b2,b3,p+6*q);
+for(int i=0;i<h;i++)for(int j=0;j<h;j++){size_t z=(size_t)i*h+j,d=(size_t)i*n+j;float u2=p[z]+p[5*q+z],u3=u2+p[6*q+z],u4=u2+p[4*q+z];c0[d]=p[z]+p[q+z];c1[d]=u4+p[2*q+z];c2[d]=u3-p[3*q+z];c3[d]=u3+p[4*q+z];}}
+static inline __attribute__((always_inline)) void tr16p1(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<16;i+=TINY_ROWS)for(int j=0;j<16;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<16;k++){size_t bo=(size_t)k*32+j;__m256 bb=_mm256_loadu_ps(b0+bo);
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*32+k;__m256 aa=_mm256_set1_ps(a0[ao]);acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*16+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr16p2(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<16;i+=TINY_ROWS)for(int j=0;j<16;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<16;k++){size_t bo=(size_t)k*32+j;__m256 bb=_mm256_loadu_ps(b2+bo);
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*32+k;__m256 aa=_mm256_set1_ps(a1[ao]);acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*16+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr16p3(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<16;i+=TINY_ROWS)for(int j=0;j<16;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<16;k++){size_t bo=(size_t)k*32+j;__m256 bb=_mm256_loadu_ps(b3+bo);
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*32+k;__m256 aa=_mm256_set1_ps((a1[ao]-((a2[ao]+a3[ao])-a0[ao])));acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*16+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr16p4(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<16;i+=TINY_ROWS)for(int j=0;j<16;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<16;k++){size_t bo=(size_t)k*32+j;__m256 bb=_mm256_sub_ps(_mm256_sub_ps(_mm256_loadu_ps(b3+bo),_mm256_sub_ps(_mm256_loadu_ps(b1+bo),_mm256_loadu_ps(b0+bo))),_mm256_loadu_ps(b2+bo));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*32+k;__m256 aa=_mm256_set1_ps(a3[ao]);acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*16+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr16p5(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<16;i+=TINY_ROWS)for(int j=0;j<16;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<16;k++){size_t bo=(size_t)k*32+j;__m256 bb=_mm256_sub_ps(_mm256_loadu_ps(b1+bo),_mm256_loadu_ps(b0+bo));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*32+k;__m256 aa=_mm256_set1_ps((a2[ao]+a3[ao]));acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*16+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr16p6(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<16;i+=TINY_ROWS)for(int j=0;j<16;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<16;k++){size_t bo=(size_t)k*32+j;__m256 bb=_mm256_sub_ps(_mm256_loadu_ps(b3+bo),_mm256_sub_ps(_mm256_loadu_ps(b1+bo),_mm256_loadu_ps(b0+bo)));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*32+k;__m256 aa=_mm256_set1_ps(((a2[ao]+a3[ao])-a0[ao]));acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*16+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr16p7(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<16;i+=TINY_ROWS)for(int j=0;j<16;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<16;k++){size_t bo=(size_t)k*32+j;__m256 bb=_mm256_sub_ps(_mm256_loadu_ps(b3+bo),_mm256_loadu_ps(b1+bo));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*32+k;__m256 aa=_mm256_set1_ps((a0[ao]-a2[ao]));acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*16+j,acc[u]);}}
+static void tr16(const float *a,const float *b,float *c){
+const int h=16,n=32;const size_t q=256;
+const int r=ORBIT&1,k=(ORBIT>>1)&1,t=(ORBIT>>2)&1;
+const float *a0=a+(size_t)r*h*n+k*h,*a1=a+(size_t)r*h*n+(1-k)*h,*a2=a+(size_t)(1-r)*h*n+k*h,*a3=a+(size_t)(1-r)*h*n+(1-k)*h;
+const float *b0=b+(size_t)k*h*n+t*h,*b1=b+(size_t)k*h*n+(1-t)*h,*b2=b+(size_t)(1-k)*h*n+t*h,*b3=b+(size_t)(1-k)*h*n+(1-t)*h;
+float *c0=c+(size_t)r*h*n+t*h,*c1=c+(size_t)r*h*n+(1-t)*h,*c2=c+(size_t)(1-r)*h*n+t*h,*c3=c+(size_t)(1-r)*h*n+(1-t)*h;
+_Alignas(64) float p[7*256];
+tr16p1(a0,a1,a2,a3,b0,b1,b2,b3,p+0*q);
+tr16p2(a0,a1,a2,a3,b0,b1,b2,b3,p+1*q);
+tr16p3(a0,a1,a2,a3,b0,b1,b2,b3,p+2*q);
+tr16p4(a0,a1,a2,a3,b0,b1,b2,b3,p+3*q);
+tr16p5(a0,a1,a2,a3,b0,b1,b2,b3,p+4*q);
+tr16p6(a0,a1,a2,a3,b0,b1,b2,b3,p+5*q);
+tr16p7(a0,a1,a2,a3,b0,b1,b2,b3,p+6*q);
+for(int i=0;i<h;i++)for(int j=0;j<h;j++){size_t z=(size_t)i*h+j,d=(size_t)i*n+j;float u2=p[z]+p[5*q+z],u3=u2+p[6*q+z],u4=u2+p[4*q+z];c0[d]=p[z]+p[q+z];c1[d]=u4+p[2*q+z];c2[d]=u3-p[3*q+z];c3[d]=u3+p[4*q+z];}}
+static inline __attribute__((always_inline)) void tr32p1(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<32;i+=TINY_ROWS)for(int j=0;j<32;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<32;k++){size_t bo=(size_t)k*64+j;__m256 bb=_mm256_loadu_ps(b0+bo);
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*64+k;__m256 aa=_mm256_set1_ps(a0[ao]);acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*32+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr32p2(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<32;i+=TINY_ROWS)for(int j=0;j<32;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<32;k++){size_t bo=(size_t)k*64+j;__m256 bb=_mm256_loadu_ps(b2+bo);
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*64+k;__m256 aa=_mm256_set1_ps(a1[ao]);acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*32+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr32p3(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<32;i+=TINY_ROWS)for(int j=0;j<32;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<32;k++){size_t bo=(size_t)k*64+j;__m256 bb=_mm256_loadu_ps(b3+bo);
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*64+k;__m256 aa=_mm256_set1_ps((a1[ao]-((a2[ao]+a3[ao])-a0[ao])));acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*32+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr32p4(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<32;i+=TINY_ROWS)for(int j=0;j<32;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<32;k++){size_t bo=(size_t)k*64+j;__m256 bb=_mm256_sub_ps(_mm256_sub_ps(_mm256_loadu_ps(b3+bo),_mm256_sub_ps(_mm256_loadu_ps(b1+bo),_mm256_loadu_ps(b0+bo))),_mm256_loadu_ps(b2+bo));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*64+k;__m256 aa=_mm256_set1_ps(a3[ao]);acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*32+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr32p5(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<32;i+=TINY_ROWS)for(int j=0;j<32;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<32;k++){size_t bo=(size_t)k*64+j;__m256 bb=_mm256_sub_ps(_mm256_loadu_ps(b1+bo),_mm256_loadu_ps(b0+bo));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*64+k;__m256 aa=_mm256_set1_ps((a2[ao]+a3[ao]));acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*32+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr32p6(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<32;i+=TINY_ROWS)for(int j=0;j<32;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<32;k++){size_t bo=(size_t)k*64+j;__m256 bb=_mm256_sub_ps(_mm256_loadu_ps(b3+bo),_mm256_sub_ps(_mm256_loadu_ps(b1+bo),_mm256_loadu_ps(b0+bo)));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*64+k;__m256 aa=_mm256_set1_ps(((a2[ao]+a3[ao])-a0[ao]));acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*32+j,acc[u]);}}
+static inline __attribute__((always_inline)) void tr32p7(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *out){
+for(int i=0;i<32;i+=TINY_ROWS)for(int j=0;j<32;j+=8){
+__m256 acc[TINY_ROWS];
+for(int u=0;u<TINY_ROWS;u++)acc[u]=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int k=0;k<32;k++){size_t bo=(size_t)k*64+j;__m256 bb=_mm256_sub_ps(_mm256_loadu_ps(b3+bo),_mm256_loadu_ps(b1+bo));
+#pragma GCC unroll 4
+for(int u=0;u<TINY_ROWS;u++){size_t ao=(size_t)(i+u)*64+k;__m256 aa=_mm256_set1_ps((a0[ao]-a2[ao]));acc[u]=_mm256_fmadd_ps(aa,bb,acc[u]);}}
+for(int u=0;u<TINY_ROWS;u++)_mm256_storeu_ps(out+(size_t)(i+u)*32+j,acc[u]);}}
+static void tr32(const float *a,const float *b,float *c){
+const int h=32,n=64;const size_t q=1024;
+const int r=ORBIT&1,k=(ORBIT>>1)&1,t=(ORBIT>>2)&1;
+const float *a0=a+(size_t)r*h*n+k*h,*a1=a+(size_t)r*h*n+(1-k)*h,*a2=a+(size_t)(1-r)*h*n+k*h,*a3=a+(size_t)(1-r)*h*n+(1-k)*h;
+const float *b0=b+(size_t)k*h*n+t*h,*b1=b+(size_t)k*h*n+(1-t)*h,*b2=b+(size_t)(1-k)*h*n+t*h,*b3=b+(size_t)(1-k)*h*n+(1-t)*h;
+float *c0=c+(size_t)r*h*n+t*h,*c1=c+(size_t)r*h*n+(1-t)*h,*c2=c+(size_t)(1-r)*h*n+t*h,*c3=c+(size_t)(1-r)*h*n+(1-t)*h;
+_Alignas(64) float p[7*1024];
+tr32p1(a0,a1,a2,a3,b0,b1,b2,b3,p+0*q);
+tr32p2(a0,a1,a2,a3,b0,b1,b2,b3,p+1*q);
+tr32p3(a0,a1,a2,a3,b0,b1,b2,b3,p+2*q);
+tr32p4(a0,a1,a2,a3,b0,b1,b2,b3,p+3*q);
+tr32p5(a0,a1,a2,a3,b0,b1,b2,b3,p+4*q);
+tr32p6(a0,a1,a2,a3,b0,b1,b2,b3,p+5*q);
+tr32p7(a0,a1,a2,a3,b0,b1,b2,b3,p+6*q);
+for(int i=0;i<h;i++)for(int j=0;j<h;j++){size_t z=(size_t)i*h+j,d=(size_t)i*n+j;float u2=p[z]+p[5*q+z],u3=u2+p[6*q+z],u4=u2+p[4*q+z];c0[d]=p[z]+p[q+z];c1[d]=u4+p[2*q+z];c2[d]=u3-p[3*q+z];c3[d]=u3+p[4*q+z];}}
+static int tiny_rank7(const float *a,const float *b,float *c,int n){switch(n){case 8:tr4(a,b,c);return 1;case 16:tr8(a,b,c);return 1;case 32:tr16(a,b,c);return 1;case 64:tr32(a,b,c);return 1;default:return 0;}}
+
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+ if(TINY_RANK7 && M==N && N==K && tiny_rank7(A,B,C,N))return;
 #if FIXED16
  if(M==16&&N==16&&K==16){fixed16(A,B,C);return;}
 #endif
