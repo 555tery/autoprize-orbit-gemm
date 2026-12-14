@@ -1346,6 +1346,12 @@ static void ab_sub(const float *a,const float *b,float *c,int n,int as,int bs,in
 #endif
 /* The path weight is the product of the local absolute coefficient
    norms. Only the last level can be pruned by this policy. */
+#ifndef ASYM_FUSE
+#define ASYM_FUSE 0
+#endif
+#if ASYM_FUSE
+#include "asym_fuse_generated.h"
+#endif
 #ifndef STRASSEN_C
 #define STRASSEN_C 0
 #endif
@@ -1399,6 +1405,11 @@ static void rec(const float *a,const float *b,float *c,int n,int as,int bs,int c
   rec(x,y,p,h,h,h,h,depth-1,next,hy,weight,7u);put(c11,p,h,cs,1);
   return;
  }
+#if ASYM_FUSE
+ if(h<=128&&h>=32&&h%16==0&&(depth==1||h<LEAF)){
+  asym_node(a11,a12,a21,a22,b11,b12,b21,b22,c11,c12,c21,c22,h,as,bs,cs,p);return;
+ }
+#endif
  if(FUSE_LEAF && h<=FUSE_MAX && h>=32 && h%16==0 && (depth==1 || h<LEAF)){
   fused_node(a11,a12,a21,a22,b11,b12,b21,b22,c11,c12,c21,c22,h,as,bs,cs,p);return;
  }
