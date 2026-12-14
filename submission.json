@@ -9,5 +9,6 @@
   "leaf": 128,
   "out": 0,
   "small": 9,
-  "sxor": 0
+  "sxor": 0,
+  "fixed": 2
 }
