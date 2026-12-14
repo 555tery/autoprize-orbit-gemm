@@ -11,5 +11,6 @@
   "small": 0,
   "sxor": 0,
   "fixed": 0,
-  "mixed": 4
+  "mixed": 4,
+  "compact": 1
 }
