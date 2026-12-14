@@ -3444,14 +3444,50 @@ static inline void stable_update(float*d,const float*s,int h,int ds,int ss,int m
   if(mode==1)*z+=v;else if(mode==-1)*z-=v;else if(mode==2)*z=v;else *z=-v;
  }
 }
+/* Hybrid: upper stable signed rank-seven layers, two lower Winograd
+   layers. Orientation bits 2=row flip, 1=column flip. */
+static void hybrid_win(const float*a,const float*b,float*c,int n,int as,int bs,int cs,int d,unsigned flip,float*w){
+ if(!d){base(a,b,c,n,n,n,as,bs,cs);return;}
+ int h=n/2;size_t q=(size_t)h*h;int r=(flip>>1)&1,t=flip&1;
+ const float *a11=a+(size_t)r*h*as,*a12=a11+h,*a21=a+(size_t)(1-r)*h*as,*a22=a21+h;
+ const float *b11=b+t*h,*b12=b+(1-t)*h,*b21=b11+(size_t)h*bs,*b22=b12+(size_t)h*bs;
+ float *c11=c+(size_t)r*h*cs+t*h,*c12=c+(size_t)r*h*cs+(1-t)*h,*c21=c+(size_t)(1-r)*h*cs+t*h,*c22=c+(size_t)(1-r)*h*cs+(1-t)*h;
+ float *x=w,*y=x+q,*z=y+q,*p=z+q,*next=p+q;
+ #define HW(P,A,B,C,AS,BS,CS) hybrid_win(A,B,C,h,AS,BS,CS,d-1,(1667u>>(2*((P)-1)))&3u,next)
+ HW(1,a11,b11,c11,as,bs,cs);
+ lin(x,a21,a22,h,as,as,1);lin(y,b12,b11,h,bs,bs,-1);
+ HW(5,x,y,c22,h,h,cs);
+ lin(x,x,a11,h,h,as,-1);lin(y,b22,y,h,bs,h,-1);
+ HW(6,x,y,c12,h,h,cs);
+ lin(x,a12,x,h,as,h,-1);HW(3,x,b22,p,h,bs,h);
+ lin(x,a11,a21,h,as,as,-1);lin(z,b22,b12,h,bs,bs,-1);
+ HW(7,x,z,c21,h,h,cs);
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++){
+  size_t f=(size_t)i*cs+j,e=(size_t)i*h+j;
+  float u2=c11[f]+c12[f],u3=u2+c21[f],u4=u2+c22[f];
+  c12[f]=u4+p[e];c21[f]=u3;c22[f]=u3+c22[f];
+ }
+ lin(y,y,b21,h,h,bs,-1);HW(4,a22,y,p,as,h,h);put(c21,p,h,cs,-1);
+ HW(2,a12,b21,p,as,bs,h);put(c11,p,h,cs,1);
+ #undef HW
+}
+static inline unsigned hybrid_flip(int depth,int product){
+ unsigned mask=depth==3?1199u:680u;
+ return (mask>>(2*product))&3u;
+}
 static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,int cs,int depth,int root,int flip,float*work){
+ if(STABLE_TREE>=10&&depth<=2){hybrid_win(a,b,c,n,as,bs,cs,depth,(unsigned)flip,work);return;}
  if(!depth||n<2||(n&1)){base(a,b,c,n,n,n,as,bs,cs);return;}
  int h=n/2;size_t q=(size_t)h*h;
  float *x=work,*y=x+q,*p=y+q,*next=p+q;
  const float *aa[4]={a,a+h,a+(size_t)h*as,a+(size_t)h*as+h};
  const float *bb[4]={b,b+h,b+(size_t)h*bs,b+(size_t)h*bs+h};
  float *cc[4]={c,c+h,c+(size_t)h*cs,c+(size_t)h*cs+h};
- if(flip){const float *ta;float *tc;
+ if(STABLE_TREE>=10&&(flip&1)){const float *tb;float *tc;
+  tb=bb[0];bb[0]=bb[1];bb[1]=tb;tb=bb[2];bb[2]=bb[3];bb[3]=tb;
+  tc=cc[0];cc[0]=cc[1];cc[1]=tc;tc=cc[2];cc[2]=cc[3];cc[3]=tc;
+ }
+ if(STABLE_TREE>=10?(flip&2):flip){const float *ta;float *tc;
   ta=aa[0];aa[0]=aa[2];aa[2]=ta;ta=aa[1];aa[1]=aa[3];aa[3]=ta;
   tc=cc[0];cc[0]=cc[2];cc[2]=tc;tc=cc[1];cc[1]=cc[3];cc[3]=tc;
  }
@@ -3461,20 +3497,20 @@ static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,i
  const float *ap=x;int as0=h;
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[2][(size_t)i*bs+j]-bb[3][(size_t)i*bs+j];
  const float *bp=y;int bs0=h;
- stable_rec(ap,bp,cc[2],h,as0,bs0,cs,depth-1,0,(30u>>3)&1u,next);
+ stable_rec(ap,bp,cc[2],h,as0,bs0,cs,depth-1,0,STABLE_TREE>=10?hybrid_flip(depth,3):(30u>>3)&1u,next);
  }
  {
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)x[(size_t)i*h+j]=aa[0][(size_t)i*as+j]-aa[2][(size_t)i*as+j];
  const float *ap=x;int as0=h;
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[0][(size_t)i*bs+j]-bb[1][(size_t)i*bs+j];
  const float *bp=y;int bs0=h;
- stable_rec(ap,bp,cc[1],h,as0,bs0,cs,depth-1,0,(30u>>4)&1u,next);
+ stable_rec(ap,bp,cc[1],h,as0,bs0,cs,depth-1,0,STABLE_TREE>=10?hybrid_flip(depth,4):(30u>>4)&1u,next);
  }
  {
  const float *ap=aa[1];int as0=as;
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[0][(size_t)i*bs+j]-bb[2][(size_t)i*bs+j];
  const float *bp=y;int bs0=h;
- stable_rec(ap,bp,cc[0],h,as0,bs0,cs,depth-1,0,(30u>>1)&1u,next);
+ stable_rec(ap,bp,cc[0],h,as0,bs0,cs,depth-1,0,STABLE_TREE>=10?hybrid_flip(depth,1):(30u>>1)&1u,next);
  for(int i=0;i<h;i++)for(int j=0;j<h;j++){
   float z=cc[0][(size_t)i*cs+j];
   cc[2][(size_t)i*cs+j]+=z;
@@ -3484,7 +3520,7 @@ static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,i
  const float *ap=aa[2];int as0=as;
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[1][(size_t)i*bs+j]-bb[3][(size_t)i*bs+j];
  const float *bp=y;int bs0=h;
- stable_rec(ap,bp,cc[3],h,as0,bs0,cs,depth-1,0,(30u>>2)&1u,next);
+ stable_rec(ap,bp,cc[3],h,as0,bs0,cs,depth-1,0,STABLE_TREE>=10?hybrid_flip(depth,2):(30u>>2)&1u,next);
  for(int i=0;i<h;i++)for(int j=0;j<h;j++){
   float z=cc[3][(size_t)i*cs+j];
   cc[1][(size_t)i*cs+j]-=z;
@@ -3495,7 +3531,7 @@ static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,i
  const float *ap=x;int as0=h;
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[0][(size_t)i*bs+j]-bb[3][(size_t)i*bs+j];
  const float *bp=y;int bs0=h;
- stable_rec(ap,bp,p,h,as0,bs0,h,depth-1,0,(30u>>5)&1u,next);
+ stable_rec(ap,bp,p,h,as0,bs0,h,depth-1,0,STABLE_TREE>=10?hybrid_flip(depth,5):(30u>>5)&1u,next);
  for(int i=0;i<h;i++)for(int j=0;j<h;j++){
   float z=p[(size_t)i*h+j];
   cc[1][(size_t)i*cs+j]+=z;
@@ -3506,7 +3542,7 @@ static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,i
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)x[(size_t)i*h+j]=aa[0][(size_t)i*as+j]+aa[1][(size_t)i*as+j];
  const float *ap=x;int as0=h;
  const float *bp=bb[0];int bs0=bs;
- stable_rec(ap,bp,p,h,as0,bs0,h,depth-1,0,(30u>>0)&1u,next);
+ stable_rec(ap,bp,p,h,as0,bs0,h,depth-1,0,STABLE_TREE>=10?hybrid_flip(depth,0):(30u>>0)&1u,next);
  for(int i=0;i<h;i++)for(int j=0;j<h;j++){
   float z=p[(size_t)i*h+j];
   cc[0][(size_t)i*cs+j]=z-cc[0][(size_t)i*cs+j];
@@ -3517,7 +3553,7 @@ static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,i
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)x[(size_t)i*h+j]=aa[2][(size_t)i*as+j]+aa[3][(size_t)i*as+j];
  const float *ap=x;int as0=h;
  const float *bp=bb[3];int bs0=bs;
- stable_rec(ap,bp,p,h,as0,bs0,h,depth-1,0,(30u>>6)&1u,next);
+ stable_rec(ap,bp,p,h,as0,bs0,h,depth-1,0,STABLE_TREE>=10?hybrid_flip(depth,6):(30u>>6)&1u,next);
  for(int i=0;i<h;i++)for(int j=0;j<h;j++){
   float z=p[(size_t)i*h+j];
   cc[2][(size_t)i*cs+j]=z-cc[2][(size_t)i*cs+j];
@@ -3585,8 +3621,8 @@ static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,i
 }
 static int stable_gemm(const float*a,const float*b,float*c,int n){
  if(n<512||n%64)return 0;
- float *w=malloc(((size_t)n*n+32)*sizeof(float));if(!w)return 0;
- stable_rec(a,b,c,n,n,n,n,(STABLE_TREE==1||STABLE_TREE==6||STABLE_TREE==7)?4:(STABLE_TREE==5||STABLE_TREE==9)?6:5,1,0,w);free(w);return 1;
+ float *w=malloc(((size_t)n*n*(STABLE_TREE>=10?4:3)/3+32)*sizeof(float));if(!w)return 0;
+ stable_rec(a,b,c,n,n,n,n,(STABLE_TREE==1||STABLE_TREE==6||STABLE_TREE==7||STABLE_TREE==11)?4:(STABLE_TREE==5||STABLE_TREE==9)?6:5,1,0,w);free(w);return 1;
 }
 #endif
 
