@@ -1,0 +1,30 @@
+name: Pinned weighted A B C traversal sweep
+on:
+  push:
+    paths: [walk_sweep.py]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_CORETYPE: Zen
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+      - name: Validate and compare on one pinned logical CPU
+        run: |
+          set -o pipefail
+          lscpu | tee walk-results.txt
+          python3 walk_sweep.py | tee -a walk-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: walk-protocol-results
+          path: |
+            walk-results.txt
+            walk-results.json

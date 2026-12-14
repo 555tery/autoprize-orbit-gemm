@@ -678,6 +678,57 @@ static int color_leaf(const float *a,const float *b,float *c,int n,int as,int bs
  return 1;
 }
 
+
+#ifndef WALK_LEAF
+#define WALK_LEAF 0
+#endif
+#ifndef WALK_K
+#define WALK_K 64
+#endif
+/* Same packed B, same 4x16 microkernel, different legal walks of
+   (row tile, column tile, contraction layer). */
+static inline __attribute__((always_inline)) void walk_tile(const float *a,const float *bp,float *c,int n,int as,int cs,int i,int j,int t,int kstep){
+ int k=t*kstep;
+ int nk=mn(kstep,n-k);
+ uk4_16(a+(size_t)(4*i)*as+k,bp+(size_t)j*n*16+16*k,c+(size_t)(4*i)*cs+16*j,as,16,cs,nk,t!=0);
+}
+static int walk_leaf(const float *a,const float *b,float *c,int n,int as,int bs,int cs){
+ if(n<32||n>256||n%16)return 0;
+ _Alignas(64) float bp[256*256];
+ int I=n/4,J=n/16,T=(n+WALK_K-1)/WALK_K;
+ for(int j=0;j<J;j++)for(int k=0;k<n;k++)
+  memcpy(bp+(size_t)j*n*16+16*k,b+(size_t)k*bs+16*j,16*sizeof(float));
+ if(WALK_LEAF==1){ /* layer outer; B-biased snake, reverse whole path */
+  for(int t=0;t<T;t++)for(int l=0;l<I*J;l++){
+   int p=(t&1)?I*J-1-l:l,j=p/I,i=p%I;
+   if(j&1)i=I-1-i;
+   walk_tile(a,bp,c,n,as,cs,i,j,t,WALK_K);
+  }
+ }else if(WALK_LEAF==2){ /* B panel outer, alternating row direction */
+  for(int j=0;j<J;j++)for(int t=0;t<T;t++)for(int l=0;l<I;l++){
+   int i=((j*T+t)&1)?I-1-l:l;
+   walk_tile(a,bp,c,n,as,cs,i,j,t,WALK_K);
+  }
+ }else if(WALK_LEAF==3){ /* A panel outer, alternating column direction */
+  for(int i=0;i<I;i++)for(int t=0;t<T;t++)for(int l=0;l<J;l++){
+   int j=((i*T+t)&1)?J-1-l:l;
+   walk_tile(a,bp,c,n,as,cs,i,j,t,WALK_K);
+  }
+ }else if(WALK_LEAF==4){ /* C tile outer, all K at once */
+  for(int j=0;j<J;j++)for(int l=0;l<I;l++){
+   int i=(j&1)?I-1-l:l;
+   walk_tile(a,bp,c,n,as,cs,i,j,0,n);
+  }
+ }else{ /* layer outer; A-biased snake */
+  for(int t=0;t<T;t++)for(int l=0;l<I*J;l++){
+   int p=(t&1)?I*J-1-l:l,i=p/J,j=p%J;
+   if(i&1)j=J-1-j;
+   walk_tile(a,bp,c,n,as,cs,i,j,t,WALK_K);
+  }
+ }
+ return 1;
+}
+
 static void base(const float *a,const float *b,float *c,int m,int n,int k,int as,int bs,int cs){
 #if PACK_COVER
  if(m==n&&n==k&&pack_cover_leaf(a,b,c,n,as,bs,cs))return;
@@ -685,6 +736,7 @@ static void base(const float *a,const float *b,float *c,int m,int n,int k,int as
 #if PIPE_LEAF
  if(m==n&&n==k&&pipe_leaf(a,b,c,n,as,bs,cs))return;
 #endif
+ if(WALK_LEAF && m==n&&n==k&&walk_leaf(a,b,c,n,as,bs,cs))return;
  if(COLOR_PACK && m==n&&n==k&&color_leaf(a,b,c,n,as,bs,cs))return;
  if(ONE_PACK && m==n && n==k && one_pack_leaf(a,b,c,n,as,bs,cs))return;
  if(FIRST_USE_PACK && m==n && n==k && first_use_leaf(a,b,c,n,as,bs,cs))return;
