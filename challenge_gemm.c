@@ -1076,6 +1076,9 @@ static void ab_sub(const float *a,const float *b,float *c,int n,int as,int bs,in
 #endif
 /* The path weight is the product of the local absolute coefficient
    norms. Only the last level can be pruned by this policy. */
+#ifndef STRASSEN_C
+#define STRASSEN_C 0
+#endif
 static void rec(const float *a,const float *b,float *c,int n,int as,int bs,int cs,int depth,float *w,float *hy,unsigned weight,unsigned branch){
  if(HYBRID_CUTOFF && hy && n<=HYBRID_CUTOFF && depth>=2 && n>=2*LEAF && n%4==0){
   int dd=0,h0=n;
@@ -1094,6 +1097,38 @@ static void rec(const float *a,const float *b,float *c,int n,int as,int bs,int c
  const float *b21=b+(size_t)(1-k)*h*bs+t*h,*b22=b+(size_t)(1-k)*h*bs+(1-t)*h;
  float *c11=c+(size_t)r*h*cs+t*h,*c12=c+(size_t)r*h*cs+(1-t)*h;
  float *c21=c+(size_t)(1-r)*h*cs+t*h,*c22=c+(size_t)(1-r)*h*cs+(1-t)*h;
+ /* Output blocks temporarily hold completed products. Never read
+    an output block before its first complete overwrite. */
+ if(STRASSEN_C==1 || (STRASSEN_C==2 && depth==DEPTH) ||
+    (STRASSEN_C==3 && (depth==1 || h<LEAF))){
+  lin(x,a11,a22,h,as,as,1);lin(y,b11,b22,h,bs,bs,1);
+  rec(x,y,c11,h,h,h,cs,depth-1,next,hy,weight,1u);
+  lin(x,a21,a22,h,as,as,1);
+  rec(x,b11,c21,h,h,bs,cs,depth-1,next,hy,weight,2u);
+  lin(y,b12,b22,h,bs,bs,-1);
+  rec(a11,y,c12,h,as,h,cs,depth-1,next,hy,weight,3u);
+  lin(x,a21,a11,h,as,as,-1);lin(y,b11,b12,h,bs,bs,1);
+  rec(x,y,c22,h,h,h,cs,depth-1,next,hy,weight,6u);
+  for(int i=0;i<h;i++)for(int j=0;j<h;j++){
+    size_t d=(size_t)i*cs+j;
+    c22[d]=(c22[d]+c11[d]-c21[d])+c12[d];
+  }
+  lin(y,b21,b11,h,bs,bs,-1);
+  rec(a22,y,p,h,as,h,h,depth-1,next,hy,weight,4u);
+  for(int i=0;i<h;i++)for(int j=0;j<h;j++){
+    size_t d=(size_t)i*cs+j;float v=p[(size_t)i*h+j];
+    c11[d]+=v;c21[d]+=v;
+  }
+  lin(x,a11,a12,h,as,as,1);
+  rec(x,b22,p,h,h,bs,h,depth-1,next,hy,weight,5u);
+  for(int i=0;i<h;i++)for(int j=0;j<h;j++){
+    size_t d=(size_t)i*cs+j;float v=p[(size_t)i*h+j];
+    c11[d]-=v;c12[d]+=v;
+  }
+  lin(x,a12,a22,h,as,as,-1);lin(y,b21,b22,h,bs,bs,1);
+  rec(x,y,p,h,h,h,h,depth-1,next,hy,weight,7u);put(c11,p,h,cs,1);
+  return;
+ }
  if(FUSE_LEAF && h<=FUSE_MAX && h>=32 && h%16==0 && (depth==1 || h<LEAF)){
   fused_node(a11,a12,a21,a22,b11,b12,b21,b22,c11,c12,c21,c22,h,as,bs,cs,p);return;
  }
