@@ -1,0 +1,6 @@
+*.o
+bench
+candidate.c
+official-verdict.json
+ci-results.txt
+__pycache__/
