@@ -390,6 +390,141 @@ static void lin(float *d,const float *a,const float *b,int n,int as,int bs,int s
 static void put(float *c,const float *p,int n,int cs,int mode){
  for(int i=0;i<n;i++)for(int j=0;j<n;j++){float v=p[(size_t)i*n+j];float *d=c+(size_t)i*cs+j;if(mode==0)*d=v;else if(mode==1)*d+=v;else if(mode==-1)*d-=v;else *d=-v;}
 }
+#ifndef FUSE_LEAF
+#define FUSE_LEAF 0
+#endif
+#ifndef FUSE_MAX
+#define FUSE_MAX 128
+#endif
+/* Last-level bilinear forms computed directly into microkernel packing.
+   Each expression is generated from a signed support of the rank-7 tensor.
+   No materialized S/T matrices. */
+static inline __attribute__((always_inline)) void fp1(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+ int i=0;
+ if(FUSE_LEAF==6){
+  for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=a0[off];}
+  for(;i<h;i+=2)for(int z=0;z<h;z++)for(int t=0;t<2;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+2*z+t]=a0[off];}
+ }else {
+  for(;i<h;i+=4)for(int z=0;z<h;z++)for(int t=0;t<4;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+4*z+t]=a0[off];}
+ }
+ for(int j=0;j<h;j+=16){
+  for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_loadu_ps(b0+off));}
+  if(FUSE_LEAF==6){
+   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+ }
+}
+static inline __attribute__((always_inline)) void fp2(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+ int i=0;
+ if(FUSE_LEAF==6){
+  for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=a1[off];}
+  for(;i<h;i+=2)for(int z=0;z<h;z++)for(int t=0;t<2;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+2*z+t]=a1[off];}
+ }else {
+  for(;i<h;i+=4)for(int z=0;z<h;z++)for(int t=0;t<4;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+4*z+t]=a1[off];}
+ }
+ for(int j=0;j<h;j+=16){
+  for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_loadu_ps(b2+off));}
+  if(FUSE_LEAF==6){
+   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+ }
+}
+static inline __attribute__((always_inline)) void fp3(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+ int i=0;
+ if(FUSE_LEAF==6){
+  for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=a1[off]-((a2[off]+a3[off])-a0[off]);}
+  for(;i<h;i+=2)for(int z=0;z<h;z++)for(int t=0;t<2;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+2*z+t]=a1[off]-((a2[off]+a3[off])-a0[off]);}
+ }else {
+  for(;i<h;i+=4)for(int z=0;z<h;z++)for(int t=0;t<4;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+4*z+t]=a1[off]-((a2[off]+a3[off])-a0[off]);}
+ }
+ for(int j=0;j<h;j+=16){
+  for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_loadu_ps(b3+off));}
+  if(FUSE_LEAF==6){
+   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+ }
+}
+static inline __attribute__((always_inline)) void fp4(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+ int i=0;
+ if(FUSE_LEAF==6){
+  for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=a3[off];}
+  for(;i<h;i+=2)for(int z=0;z<h;z++)for(int t=0;t<2;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+2*z+t]=a3[off];}
+ }else {
+  for(;i<h;i+=4)for(int z=0;z<h;z++)for(int t=0;t<4;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+4*z+t]=a3[off];}
+ }
+ for(int j=0;j<h;j+=16){
+  for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_sub_ps(_mm256_sub_ps(_mm256_loadu_ps(b3+off),_mm256_sub_ps(_mm256_loadu_ps(b1+off),_mm256_loadu_ps(b0+off))),_mm256_loadu_ps(b2+off)));}
+  if(FUSE_LEAF==6){
+   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+ }
+}
+static inline __attribute__((always_inline)) void fp5(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+ int i=0;
+ if(FUSE_LEAF==6){
+  for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=a2[off]+a3[off];}
+  for(;i<h;i+=2)for(int z=0;z<h;z++)for(int t=0;t<2;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+2*z+t]=a2[off]+a3[off];}
+ }else {
+  for(;i<h;i+=4)for(int z=0;z<h;z++)for(int t=0;t<4;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+4*z+t]=a2[off]+a3[off];}
+ }
+ for(int j=0;j<h;j+=16){
+  for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_sub_ps(_mm256_loadu_ps(b1+off),_mm256_loadu_ps(b0+off)));}
+  if(FUSE_LEAF==6){
+   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+ }
+}
+static inline __attribute__((always_inline)) void fp6(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+ int i=0;
+ if(FUSE_LEAF==6){
+  for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=(a2[off]+a3[off])-a0[off];}
+  for(;i<h;i+=2)for(int z=0;z<h;z++)for(int t=0;t<2;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+2*z+t]=(a2[off]+a3[off])-a0[off];}
+ }else {
+  for(;i<h;i+=4)for(int z=0;z<h;z++)for(int t=0;t<4;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+4*z+t]=(a2[off]+a3[off])-a0[off];}
+ }
+ for(int j=0;j<h;j+=16){
+  for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_sub_ps(_mm256_loadu_ps(b3+off),_mm256_sub_ps(_mm256_loadu_ps(b1+off),_mm256_loadu_ps(b0+off))));}
+  if(FUSE_LEAF==6){
+   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+ }
+}
+static inline __attribute__((always_inline)) void fp7(const float *a0,const float *a1,const float *a2,const float *a3,const float *b0,const float *b1,const float *b2,const float *b3,float *c,int h,int as,int bs,int cs,float *ap,float *bp){
+ int i=0;
+ if(FUSE_LEAF==6){
+  for(;i+6<=h;i+=6)for(int z=0;z<h;z++)for(int t=0;t<6;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+6*z+t]=a0[off]-a2[off];}
+  for(;i<h;i+=2)for(int z=0;z<h;z++)for(int t=0;t<2;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+2*z+t]=a0[off]-a2[off];}
+ }else {
+  for(;i<h;i+=4)for(int z=0;z<h;z++)for(int t=0;t<4;t++){size_t off=(size_t)(i+t)*as+z;ap[(size_t)i*h+4*z+t]=a0[off]-a2[off];}
+ }
+ for(int j=0;j<h;j+=16){
+  for(int z=0;z<h;z++)for(int t=0;t<16;t+=8){size_t off=(size_t)z*bs+j+t;_mm256_store_ps(bp+16*z+t,_mm256_sub_ps(_mm256_loadu_ps(b3+off),_mm256_loadu_ps(b1+off)));}
+  if(FUSE_LEAF==6){
+   i=0;for(;i+6<=h;i+=6)pk6_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+   for(;i<h;i+=2)pk2_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+  }else for(i=0;i<h;i+=4)pk4_16(ap+(size_t)i*h,bp,c+(size_t)i*cs+j,cs,h);
+ }
+}
+static void fused_node(const float *a11,const float *a12,const float *a21,const float *a22,const float *b11,const float *b12,const float *b21,const float *b22,float *c11,float *c12,float *c21,float *c22,int h,int as,int bs,int cs,float *p){
+ _Alignas(64) float ap[FUSE_MAX*FUSE_MAX],bp[FUSE_MAX*16];
+#define FP(P,C,CS) fp##P(a11,a12,a21,a22,b11,b12,b21,b22,C,h,as,bs,CS,ap,bp)
+ FP(1,c11,cs);FP(5,c22,cs);FP(6,c12,cs);FP(3,p,h);FP(7,c21,cs);
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++){
+  size_t d=(size_t)i*cs+j,e=(size_t)i*h+j;
+  float u2=c11[d]+c12[d],u3=u2+c21[d],u4=u2+c22[d];
+  c12[d]=u4+p[e];c21[d]=u3;c22[d]=u3+c22[d];
+ }
+ FP(4,p,h);put(c21,p,h,cs,-1);
+ FP(2,p,h);put(c11,p,h,cs,1);
+#undef FP
+}
+
 #ifndef HYBRID_CUTOFF
 #define HYBRID_CUTOFF 0
 #endif
@@ -414,6 +549,9 @@ static void rec(const float *a,const float *b,float *c,int n,int as,int bs,int c
  const float *b21=b+(size_t)(1-k)*h*bs+t*h,*b22=b+(size_t)(1-k)*h*bs+(1-t)*h;
  float *c11=c+(size_t)r*h*cs+t*h,*c12=c+(size_t)r*h*cs+(1-t)*h;
  float *c21=c+(size_t)(1-r)*h*cs+t*h,*c22=c+(size_t)(1-r)*h*cs+(1-t)*h;
+ if(FUSE_LEAF && h<=FUSE_MAX && h>=32 && h%16==0 && (depth==1 || h<LEAF)){
+  fused_node(a11,a12,a21,a22,b11,b12,b21,b22,c11,c12,c21,c22,h,as,bs,cs,p);return;
+ }
  rec(a11,b11,c11,h,as,bs,cs,depth-1,next,hy);
  lin(x,a21,a22,h,as,as,1);lin(y,b12,b11,h,bs,bs,-1);
  rec(x,y,c22,h,h,h,cs,depth-1,next,hy);
