@@ -12,12 +12,13 @@ subprocess.run(['cc','--version'],check=True)
 subprocess.run(['python3','verify_hybrid_profile.py'],check=True)
 subprocess.run(['cc','-O2','-c','bench_judge.c','-o','/tmp/bench.o'],check=True)
 subprocess.run(['python3','packed_forms.py'],check=True)
-configs=[('b_only',0,0),('packed',0,1),('packed_repeat',0,1),('b_only_repeat',0,0)]
+subprocess.run(['python3','recursive_forms.py'],check=True)
+configs=[('b_only',0,0),('packed',0,1),('recursive',0,2),('recursive_repeat',0,2),('packed_repeat',0,1),('b_only_repeat',0,0)]
 rows=[]
 for name,stable,packed in configs:
     flags=['-DDEPTH=4','-DLEAF=128','-DORBIT=7','-DONE_PACK=2',f'-DSTABLE_TREE={stable}']
     # Target flags for proxy hosts; native for identified Zen3.
-    subprocess.run(['cc','-O3','-march='+('native' if milan else 'znver3'),'-ffast-math',*flags,'-c','packed_candidate.c' if packed else 'challenge_gemm.c','-o','/tmp/kernel.o'],check=True)
+    subprocess.run(['cc','-O3','-march='+('native' if milan else 'znver3'),'-ffast-math',*flags,'-c','recursive_candidate.c' if packed==2 else 'packed_candidate.c' if packed else 'challenge_gemm.c','-o','/tmp/kernel.o'],check=True)
     subprocess.run(['cc','/tmp/bench.o','/tmp/kernel.o','-lopenblas','-lm','-o','/tmp/bench'],check=True)
     proc=subprocess.run(['/tmp/bench','64','256','1024','2048'],capture_output=True,text=True)
     if proc.returncode:
