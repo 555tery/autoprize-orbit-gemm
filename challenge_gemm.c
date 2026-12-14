@@ -3444,19 +3444,23 @@ static inline void stable_update(float*d,const float*s,int h,int ds,int ss,int m
   if(mode==1)*z+=v;else if(mode==-1)*z-=v;else if(mode==2)*z=v;else *z=-v;
  }
 }
-static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,int cs,int depth,int root,float*work){
+static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,int cs,int depth,int root,int flip,float*work){
  if(!depth||n<2||(n&1)){base(a,b,c,n,n,n,as,bs,cs);return;}
  int h=n/2;size_t q=(size_t)h*h;
  float *x=work,*y=x+q,*p=y+q,*next=p+q;
  const float *aa[4]={a,a+h,a+(size_t)h*as,a+(size_t)h*as+h};
  const float *bb[4]={b,b+h,b+(size_t)h*bs,b+(size_t)h*bs+h};
  float *cc[4]={c,c+h,c+(size_t)h*cs,c+(size_t)h*cs+h};
+ if(flip){const float *ta;float *tc;
+  ta=aa[0];aa[0]=aa[2];aa[2]=ta;ta=aa[1];aa[1]=aa[3];aa[3]=ta;
+  tc=cc[0];cc[0]=cc[2];cc[2]=tc;tc=cc[1];cc[1]=cc[3];cc[3]=tc;
+ }
  {
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)x[(size_t)i*h+j]=aa[0][(size_t)i*as+j]-aa[2][(size_t)i*as+j];
  const float *ap=x;int as0=h;
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[0][(size_t)i*bs+j]-bb[1][(size_t)i*bs+j];
  const float *bp=y;int bs0=h;
- stable_rec(ap,bp,cc[1],h,as0,bs0,cs,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<4)))?1:0),0,next);
+ stable_rec(ap,bp,cc[1],h,as0,bs0,cs,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<4)))?1:0),0,(STABLE_TREE>=4 && ((30u>>4)&1u)),next);
  stable_update(cc[1],cc[1],h,cs,cs,-2);
  }
  {
@@ -3464,14 +3468,14 @@ static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,i
  const float *ap=x;int as0=h;
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[2][(size_t)i*bs+j]-bb[3][(size_t)i*bs+j];
  const float *bp=y;int bs0=h;
- stable_rec(ap,bp,cc[2],h,as0,bs0,cs,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<3)))?1:0),0,next);
+ stable_rec(ap,bp,cc[2],h,as0,bs0,cs,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<3)))?1:0),0,(STABLE_TREE>=4 && ((30u>>3)&1u)),next);
  stable_update(cc[2],cc[2],h,cs,cs,-2);
  }
  {
  const float *ap=aa[1];int as0=as;
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[0][(size_t)i*bs+j]-bb[2][(size_t)i*bs+j];
  const float *bp=y;int bs0=h;
- stable_rec(ap,bp,cc[0],h,as0,bs0,cs,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<1)))?1:0),0,next);
+ stable_rec(ap,bp,cc[0],h,as0,bs0,cs,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<1)))?1:0),0,(STABLE_TREE>=4 && ((30u>>1)&1u)),next);
  stable_update(cc[2],cc[0],h,cs,cs,-1);
  stable_update(cc[0],cc[0],h,cs,cs,-2);
  }
@@ -3479,14 +3483,14 @@ static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,i
  const float *ap=aa[2];int as0=as;
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[1][(size_t)i*bs+j]-bb[3][(size_t)i*bs+j];
  const float *bp=y;int bs0=h;
- stable_rec(ap,bp,cc[3],h,as0,bs0,cs,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<2)))?1:0),0,next);
+ stable_rec(ap,bp,cc[3],h,as0,bs0,cs,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<2)))?1:0),0,(STABLE_TREE>=4 && ((30u>>2)&1u)),next);
  stable_update(cc[1],cc[3],h,cs,cs,1);
  }
  {
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)x[(size_t)i*h+j]=aa[0][(size_t)i*as+j]+aa[1][(size_t)i*as+j];
  const float *ap=x;int as0=h;
  const float *bp=bb[0];int bs0=bs;
- stable_rec(ap,bp,p,h,as0,bs0,h,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<0)))?1:0),0,next);
+ stable_rec(ap,bp,p,h,as0,bs0,h,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<0)))?1:0),0,(STABLE_TREE>=4 && ((30u>>0)&1u)),next);
  stable_update(cc[0],p,h,cs,h,1);
  stable_update(cc[1],p,h,cs,h,1);
  }
@@ -3495,7 +3499,7 @@ static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,i
  const float *ap=x;int as0=h;
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)y[(size_t)i*h+j]=bb[0][(size_t)i*bs+j]-bb[3][(size_t)i*bs+j];
  const float *bp=y;int bs0=h;
- stable_rec(ap,bp,p,h,as0,bs0,h,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<5)))?1:0),0,next);
+ stable_rec(ap,bp,p,h,as0,bs0,h,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<5)))?1:0),0,(STABLE_TREE>=4 && ((30u>>5)&1u)),next);
  stable_update(cc[1],p,h,cs,h,-1);
  stable_update(cc[2],p,h,cs,h,1);
  }
@@ -3503,15 +3507,15 @@ static void stable_rec(const float*a,const float*b,float*c,int n,int as,int bs,i
  for(int i=0;i<h;i++)for(int j=0;j<h;j++)x[(size_t)i*h+j]=aa[2][(size_t)i*as+j]+aa[3][(size_t)i*as+j];
  const float *ap=x;int as0=h;
  const float *bp=bb[3];int bs0=bs;
- stable_rec(ap,bp,p,h,as0,bs0,h,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<6)))?1:0),0,next);
+ stable_rec(ap,bp,p,h,as0,bs0,h,depth-1-((STABLE_TREE==2&&root&&!(71u&(1u<<6)))?1:0),0,(STABLE_TREE>=4 && ((30u>>6)&1u)),next);
  stable_update(cc[2],p,h,cs,h,1);
  stable_update(cc[3],p,h,cs,h,1);
  }
 }
 static int stable_gemm(const float*a,const float*b,float*c,int n){
- if(n<512||n%32)return 0;
+ if(n<512||n%64)return 0;
  float *w=malloc(((size_t)n*n+32)*sizeof(float));if(!w)return 0;
- stable_rec(a,b,c,n,n,n,n,STABLE_TREE==1?4:5,1,w);free(w);return 1;
+ stable_rec(a,b,c,n,n,n,n,(STABLE_TREE==1||STABLE_TREE==6)?4:STABLE_TREE==5?6:5,1,0,w);free(w);return 1;
 }
 #endif
 
