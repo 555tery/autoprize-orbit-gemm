@@ -364,7 +364,112 @@ static int packed_leaf(const float *a,const float *b,float *c,int n,int as,int b
  return 0;
 }
 
+#ifndef FIRST_USE_PACK
+#define FIRST_USE_PACK 0
+#endif
+/* First-use panel packing. Each new panel is saved while its first tile
+ * is computed. The remaining tiles use the existing packed kernels. */
+static inline __attribute__((always_inline)) void first2(const float *a,const float *b,float *ap,float *bp,float *c,int as,int bs,int cs,int n,int newa,int newb){
+__m256 t0_0=_mm256_setzero_ps();
+__m256 t0_1=_mm256_setzero_ps();
+__m256 t1_0=_mm256_setzero_ps();
+__m256 t1_1=_mm256_setzero_ps();
+for(int k=0;k<n;k++){
+__m256 b0,b1;
+if(newb){b0=_mm256_loadu_ps(b+(size_t)k*bs);b1=_mm256_loadu_ps(b+(size_t)k*bs+8);_mm256_store_ps(bp+16*k,b0);_mm256_store_ps(bp+16*k+8,b1);}else{b0=_mm256_load_ps(bp+16*k);b1=_mm256_load_ps(bp+16*k+8);}
+{float v;if(newa){v=a[(size_t)0*as+k];ap[2*k+0]=v;}else{v=ap[2*k+0];}__m256 av=_mm256_set1_ps(v);
+t0_0=_mm256_fmadd_ps(av,b0,t0_0);
+t0_1=_mm256_fmadd_ps(av,b1,t0_1);
+}
+{float v;if(newa){v=a[(size_t)1*as+k];ap[2*k+1]=v;}else{v=ap[2*k+1];}__m256 av=_mm256_set1_ps(v);
+t1_0=_mm256_fmadd_ps(av,b0,t1_0);
+t1_1=_mm256_fmadd_ps(av,b1,t1_1);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*cs+0,t0_0);
+_mm256_storeu_ps(c+(size_t)0*cs+8,t0_1);
+_mm256_storeu_ps(c+(size_t)1*cs+0,t1_0);
+_mm256_storeu_ps(c+(size_t)1*cs+8,t1_1);
+}
+static inline __attribute__((always_inline)) void first6(const float *a,const float *b,float *ap,float *bp,float *c,int as,int bs,int cs,int n,int newa,int newb){
+__m256 t0_0=_mm256_setzero_ps();
+__m256 t0_1=_mm256_setzero_ps();
+__m256 t1_0=_mm256_setzero_ps();
+__m256 t1_1=_mm256_setzero_ps();
+__m256 t2_0=_mm256_setzero_ps();
+__m256 t2_1=_mm256_setzero_ps();
+__m256 t3_0=_mm256_setzero_ps();
+__m256 t3_1=_mm256_setzero_ps();
+__m256 t4_0=_mm256_setzero_ps();
+__m256 t4_1=_mm256_setzero_ps();
+__m256 t5_0=_mm256_setzero_ps();
+__m256 t5_1=_mm256_setzero_ps();
+for(int k=0;k<n;k++){
+__m256 b0,b1;
+if(newb){b0=_mm256_loadu_ps(b+(size_t)k*bs);b1=_mm256_loadu_ps(b+(size_t)k*bs+8);_mm256_store_ps(bp+16*k,b0);_mm256_store_ps(bp+16*k+8,b1);}else{b0=_mm256_load_ps(bp+16*k);b1=_mm256_load_ps(bp+16*k+8);}
+{float v;if(newa){v=a[(size_t)0*as+k];ap[6*k+0]=v;}else{v=ap[6*k+0];}__m256 av=_mm256_set1_ps(v);
+t0_0=_mm256_fmadd_ps(av,b0,t0_0);
+t0_1=_mm256_fmadd_ps(av,b1,t0_1);
+}
+{float v;if(newa){v=a[(size_t)1*as+k];ap[6*k+1]=v;}else{v=ap[6*k+1];}__m256 av=_mm256_set1_ps(v);
+t1_0=_mm256_fmadd_ps(av,b0,t1_0);
+t1_1=_mm256_fmadd_ps(av,b1,t1_1);
+}
+{float v;if(newa){v=a[(size_t)2*as+k];ap[6*k+2]=v;}else{v=ap[6*k+2];}__m256 av=_mm256_set1_ps(v);
+t2_0=_mm256_fmadd_ps(av,b0,t2_0);
+t2_1=_mm256_fmadd_ps(av,b1,t2_1);
+}
+{float v;if(newa){v=a[(size_t)3*as+k];ap[6*k+3]=v;}else{v=ap[6*k+3];}__m256 av=_mm256_set1_ps(v);
+t3_0=_mm256_fmadd_ps(av,b0,t3_0);
+t3_1=_mm256_fmadd_ps(av,b1,t3_1);
+}
+{float v;if(newa){v=a[(size_t)4*as+k];ap[6*k+4]=v;}else{v=ap[6*k+4];}__m256 av=_mm256_set1_ps(v);
+t4_0=_mm256_fmadd_ps(av,b0,t4_0);
+t4_1=_mm256_fmadd_ps(av,b1,t4_1);
+}
+{float v;if(newa){v=a[(size_t)5*as+k];ap[6*k+5]=v;}else{v=ap[6*k+5];}__m256 av=_mm256_set1_ps(v);
+t5_0=_mm256_fmadd_ps(av,b0,t5_0);
+t5_1=_mm256_fmadd_ps(av,b1,t5_1);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*cs+0,t0_0);
+_mm256_storeu_ps(c+(size_t)0*cs+8,t0_1);
+_mm256_storeu_ps(c+(size_t)1*cs+0,t1_0);
+_mm256_storeu_ps(c+(size_t)1*cs+8,t1_1);
+_mm256_storeu_ps(c+(size_t)2*cs+0,t2_0);
+_mm256_storeu_ps(c+(size_t)2*cs+8,t2_1);
+_mm256_storeu_ps(c+(size_t)3*cs+0,t3_0);
+_mm256_storeu_ps(c+(size_t)3*cs+8,t3_1);
+_mm256_storeu_ps(c+(size_t)4*cs+0,t4_0);
+_mm256_storeu_ps(c+(size_t)4*cs+8,t4_1);
+_mm256_storeu_ps(c+(size_t)5*cs+0,t5_0);
+_mm256_storeu_ps(c+(size_t)5*cs+8,t5_1);
+}
+static int first_use_leaf(const float *a,const float *b,float *c,int n,int as,int bs,int cs){
+ if(n<32||n>256||n%16)return 0;
+ _Alignas(64) float ap[256*256],bp[256*16];
+ int i=0;
+ if(FIRST_USE_PACK==1){
+  for(;i+6<=n;i+=6)for(int k=0;k<n;k++)for(int r=0;r<6;r++)ap[(size_t)i*n+6*k+r]=a[(size_t)(i+r)*as+k];
+  for(;i<n;i+=2)for(int k=0;k<n;k++)for(int r=0;r<2;r++)ap[(size_t)i*n+2*k+r]=a[(size_t)(i+r)*as+k];
+ }
+ for(int j=0;j<n;j+=16){
+  first6(a,b+j,ap,bp,c+j,as,bs,cs,n,FIRST_USE_PACK==2&&j==0,1);
+  i=6;
+  for(;i+6<=n;i+=6){
+   if(FIRST_USE_PACK==2&&j==0)first6(a+(size_t)i*as,b+j,ap+(size_t)i*n,bp,c+(size_t)i*cs+j,as,bs,cs,n,1,0);
+   else pk6_16(ap+(size_t)i*n,bp,c+(size_t)i*cs+j,cs,n);
+  }
+  for(;i<n;i+=2){
+   if(FIRST_USE_PACK==2&&j==0)first2(a+(size_t)i*as,b+j,ap+(size_t)i*n,bp,c+(size_t)i*cs+j,as,bs,cs,n,1,0);
+   else pk2_16(ap+(size_t)i*n,bp,c+(size_t)i*cs+j,cs,n);
+  }
+ }
+ return 1;
+}
+
 static void base(const float *a,const float *b,float *c,int m,int n,int k,int as,int bs,int cs){
+ if(FIRST_USE_PACK && m==n && n==k && first_use_leaf(a,b,c,n,as,bs,cs))return;
  if(PACKED_TILE && m==n && n==k && packed_leaf(a,b,c,n,as,bs,cs))return;
  if(k==0){for(int i=0;i<m;i++)memset(c+(size_t)i*cs,0,(size_t)n*sizeof(float));return;}
  if(m==8&&n==8&&k==8){uk8_8(a,b,c,as,bs,cs,8,0);return;}
