@@ -390,7 +390,19 @@ static void lin(float *d,const float *a,const float *b,int n,int as,int bs,int s
 static void put(float *c,const float *p,int n,int cs,int mode){
  for(int i=0;i<n;i++)for(int j=0;j<n;j++){float v=p[(size_t)i*n+j];float *d=c+(size_t)i*cs+j;if(mode==0)*d=v;else if(mode==1)*d+=v;else if(mode==-1)*d-=v;else *d=-v;}
 }
-static void rec(const float *a,const float *b,float *c,int n,int as,int bs,int cs,int depth,float *w){
+#ifndef HYBRID_CUTOFF
+#define HYBRID_CUTOFF 0
+#endif
+#ifndef AB_FUSED
+#define AB_FUSED 0
+#endif
+static void ab_sub(const float *a,const float *b,float *c,int n,int as,int bs,int cs,int d,float *w);
+static void rec(const float *a,const float *b,float *c,int n,int as,int bs,int cs,int depth,float *w,float *hy){
+ if(HYBRID_CUTOFF && hy && n<=HYBRID_CUTOFF && depth>=2 && n>=2*LEAF && n%4==0){
+  int dd=0,h0=n;
+  while(dd<depth&&h0>=LEAF&&!(h0&1)){dd++;h0/=2;}
+  if(dd>=2){ab_sub(a,b,c,n,as,bs,cs,dd,hy);return;}
+ }
  if(depth==0||n<LEAF||(n&1)){base(a,b,c,n,n,n,as,bs,cs);return;}
  int h=n/2;size_t q=(size_t)h*h;
  float *x=w,*y=x+q,*z=y+q,*p=z+q,*next=p+q;
@@ -402,21 +414,21 @@ static void rec(const float *a,const float *b,float *c,int n,int as,int bs,int c
  const float *b21=b+(size_t)(1-k)*h*bs+t*h,*b22=b+(size_t)(1-k)*h*bs+(1-t)*h;
  float *c11=c+(size_t)r*h*cs+t*h,*c12=c+(size_t)r*h*cs+(1-t)*h;
  float *c21=c+(size_t)(1-r)*h*cs+t*h,*c22=c+(size_t)(1-r)*h*cs+(1-t)*h;
- rec(a11,b11,c11,h,as,bs,cs,depth-1,next);
+ rec(a11,b11,c11,h,as,bs,cs,depth-1,next,hy);
  lin(x,a21,a22,h,as,as,1);lin(y,b12,b11,h,bs,bs,-1);
- rec(x,y,c22,h,h,h,cs,depth-1,next);
+ rec(x,y,c22,h,h,h,cs,depth-1,next,hy);
  lin(x,x,a11,h,h,as,-1);lin(y,b22,y,h,bs,h,-1);
- rec(x,y,c12,h,h,h,cs,depth-1,next);
- lin(x,a12,x,h,as,h,-1);rec(x,b22,p,h,h,bs,h,depth-1,next);
+ rec(x,y,c12,h,h,h,cs,depth-1,next,hy);
+ lin(x,a12,x,h,as,h,-1);rec(x,b22,p,h,h,bs,h,depth-1,next,hy);
  lin(x,a11,a21,h,as,as,-1);lin(z,b22,b12,h,bs,bs,-1);
- rec(x,z,c21,h,h,h,cs,depth-1,next);
+ rec(x,z,c21,h,h,h,cs,depth-1,next,hy);
  for(int i=0;i<h;i++)for(int j=0;j<h;j++){
   size_t d=(size_t)i*cs+j, e=(size_t)i*h+j;
   float u2=c11[d]+c12[d],u3=u2+c21[d],u4=u2+c22[d];
   c12[d]=u4+p[e];c21[d]=u3;c22[d]=u3+c22[d];
  }
- lin(y,y,b21,h,h,bs,-1);rec(a22,y,p,h,as,h,h,depth-1,next);put(c21,p,h,cs,-1);
- rec(a12,b21,p,h,as,bs,h,depth-1,next);put(c11,p,h,cs,1);
+ lin(y,y,b21,h,h,bs,-1);rec(a22,y,p,h,as,h,h,depth-1,next,hy);put(c21,p,h,cs,-1);
+ rec(a12,b21,p,h,as,bs,h,depth-1,next,hy);put(c11,p,h,cs,1);
 }
 
 #ifndef ALT_BASIS
@@ -432,11 +444,47 @@ static void ab_encode(float *out,const float *in,int n,int stride,int d,int side
  if(side==0){for(size_t i=0;i<q;i++)out[2*q+i]=out[i]-out[2*q+i];}
  else {for(size_t i=0;i<q;i++)out[q+i]-=out[i];}
 }
+/* Fuse the innermost change of basis with the quadrant copy. Each row
+   is contiguous; no intermediate write/read of the transformed quadrant. */
+static void ab_encode_fused(float *out,const float *in,int n,int stride,int d,int side){
+ if(d!=1){int h=n/2;size_t q=(size_t)h*h;
+  for(int i=0;i<2;i++)for(int j=0;j<2;j++)ab_encode_fused(out+(2*i+j)*q,in+(size_t)i*h*stride+j*h,h,stride,d-1,side);
+  if(side==0){for(size_t i=0;i<q;i++)out[2*q+i]=out[i]-out[2*q+i];}
+  else {for(size_t i=0;i<q;i++)out[q+i]-=out[i];}
+  return;
+ }
+ int h=n/2;size_t q=(size_t)h*h;
+ for(int i=0;i<h;i++){
+  const float *u=in+(size_t)i*stride,*v=u+(size_t)h*stride;
+  float *a=out+(size_t)i*h,*b=a+q,*c=b+q,*d0=c+q;
+  if(!side){
+   memcpy(a,u,h*sizeof(float));memcpy(b,u+h,h*sizeof(float));memcpy(d0,v+h,h*sizeof(float));
+   for(int j=0;j<h;j++)c[j]=u[j]-v[j];
+  }else{
+   memcpy(a,u,h*sizeof(float));memcpy(c,v,h*sizeof(float));memcpy(d0,v+h,h*sizeof(float));
+   for(int j=0;j<h;j++)b[j]=u[j+h]-u[j];
+  }
+ }
+}
 static void ab_decode(float *in,float *out,int n,int stride,int d){
  if(!d){for(int i=0;i<n;i++)memcpy(out+(size_t)i*stride,in+(size_t)i*n,n*sizeof(float));return;}
  int h=n/2;size_t q=(size_t)h*h;
  for(size_t i=0;i<q;i++)in[2*q+i]=in[3*q+i]-in[2*q+i];
  for(int i=0;i<2;i++)for(int j=0;j<2;j++)ab_decode(in+(2*i+j)*q,out+(size_t)i*h*stride+j*h,h,stride,d-1);
+}
+static void ab_decode_fused(float *in,float *out,int n,int stride,int d){
+ if(d!=1){int h=n/2;size_t q=(size_t)h*h;
+  for(size_t i=0;i<q;i++)in[2*q+i]=in[3*q+i]-in[2*q+i];
+  for(int i=0;i<2;i++)for(int j=0;j<2;j++)ab_decode_fused(in+(2*i+j)*q,out+(size_t)i*h*stride+j*h,h,stride,d-1);
+  return;
+ }
+ int h=n/2;size_t q=(size_t)h*h;
+ for(int i=0;i<h;i++){
+  float *u=out+(size_t)i*stride,*v=u+(size_t)h*stride;
+  const float *a=in+(size_t)i*h,*b=a+q,*c=b+q,*d0=c+q;
+  memcpy(u,a,h*sizeof(float));memcpy(u+h,b,h*sizeof(float));memcpy(v+h,d0,h*sizeof(float));
+  for(int j=0;j<h;j++)v[j]=d0[j]-c[j];
+ }
 }
 static void ab_lin(float *d,const float *a,const float *b,size_t q,int sign){
  if(sign==1){for(size_t i=0;i<q;i++)d[i]=a[i]+b[i];}
@@ -468,6 +516,13 @@ static void ab_rec(const float *a,const float *b,float *c,int n,int d,float *w){
  ab_rec(a1,b2,p,h,d-1,next);
  for(size_t i=0;i<q;i++)c0[i]+=p[i];
 }
+static void ab_sub(const float *a,const float *b,float *c,int n,int as,int bs,int cs,int d,float *w){
+ size_t q=(size_t)n*n;float *aa=w,*bb=w+q,*cc=w+2*q,*ww=w+3*q;
+ if(AB_FUSED){ab_encode_fused(aa,a,n,as,d,0);ab_encode_fused(bb,b,n,bs,d,1);}
+ else {ab_encode(aa,a,n,as,d,0);ab_encode(bb,b,n,bs,d,1);}
+ ab_rec(aa,bb,cc,n,d,ww);
+ if(AB_FUSED)ab_decode_fused(cc,c,n,cs,d);else ab_decode(cc,c,n,cs,d);
+}
 static int ab_gemm(const float *a,const float *b,float *c,int n){
  int d=0,h=n;
  while(d<DEPTH&&h>=LEAF&&!(h&1)){d++;h/=2;}
@@ -475,17 +530,17 @@ static int ab_gemm(const float *a,const float *b,float *c,int n){
  size_t q=(size_t)n*n;
  if(q>SIZE_MAX/(5*sizeof(float)))return 0;
  float *w=malloc((q*4+q/3+32)*sizeof(float));if(!w)return 0;
- float *aa=w,*bb=w+q,*cc=w+2*q,*ww=w+3*q;
- ab_encode(aa,a,n,n,d,0);ab_encode(bb,b,n,n,d,1);
- ab_rec(aa,bb,cc,n,d,ww);ab_decode(cc,c,n,n,d);free(w);return 1;
+ ab_sub(a,b,c,n,n,n,n,d,w);free(w);return 1;
 }
 
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
  if(ALT_BASIS && M==N && N==K && ab_gemm(A,B,C,N))return;
  if(DEPTH>0&&M==N&&N==K&&N>=LEAF&&!(N&1)){
-  size_t bytes=((size_t)N*N*4/3+16)*sizeof(float);float *w=malloc(bytes);
-  if(w){rec(A,B,C,N,K,N,N,DEPTH,w);free(w);return;}
+  size_t q=(size_t)N*N,normal=q*4/3+16;
+  size_t h=HYBRID_CUTOFF ? (size_t)mn(N,HYBRID_CUTOFF):0, extra=h?(h*h*4+h*h/3+32):0;
+  float *w=malloc((normal+extra)*sizeof(float));
+  if(w){rec(A,B,C,N,K,N,N,DEPTH,w,extra?w+normal:NULL);free(w);return;}
  }
  base(A,B,C,M,N,K,K,N,N);
 }
