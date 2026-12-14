@@ -1443,8 +1443,72 @@ tr32p7(a0,a1,a2,a3,b0,b1,b2,b3,p+6*q);
 for(int i=0;i<h;i++)for(int j=0;j<h;j++){size_t z=(size_t)i*h+j,d=(size_t)i*n+j;float u2=p[z]+p[5*q+z],u3=u2+p[6*q+z],u4=u2+p[4*q+z];c0[d]=p[z]+p[q+z];c1[d]=u4+p[2*q+z];c2[d]=u3-p[3*q+z];c3[d]=u3+p[4*q+z];}}
 static int tiny_rank7(const float *a,const float *b,float *c,int n){switch(n){case 8:tr4(a,b,c);return 1;case 16:tr8(a,b,c);return 1;case 32:tr16(a,b,c);return 1;case 64:tr32(a,b,c);return 1;default:return 0;}}
 
+
+#ifndef CACHE_PAD
+#define CACHE_PAD 0
+#endif
+#ifndef CACHE_ROOT
+#define CACHE_ROOT 0
+#endif
+/* For a power-of-two block width >=32, adding an odd number of
+   64-byte lines makes consecutive row-start indices a full cycle
+   in an ideal power-of-two cache-set index. No change to arithmetic. */
+static void padlin(float *d,const float *a,const float *b,int n,int ds,int as,int bs,int sign){
+ if(sign==1){for(int i=0;i<n;i++)for(int j=0;j<n;j++)d[(size_t)i*ds+j]=a[(size_t)i*as+j]+b[(size_t)i*bs+j];}
+ else {for(int i=0;i<n;i++)for(int j=0;j<n;j++)d[(size_t)i*ds+j]=a[(size_t)i*as+j]-b[(size_t)i*bs+j];}
+}
+static void padput(float *c,const float *p,int n,int cs,int ps,int sign){
+ if(sign==1){for(int i=0;i<n;i++)for(int j=0;j<n;j++)c[(size_t)i*cs+j]+=p[(size_t)i*ps+j];}
+ else {for(int i=0;i<n;i++)for(int j=0;j<n;j++)c[(size_t)i*cs+j]-=p[(size_t)i*ps+j];}
+}
+static size_t pad_space(int n,int d){
+ size_t total=0;while(d>0&&n>=LEAF&&!(n&1)){n/=2;total+=4*(size_t)n*(n+CACHE_PAD);d--;}return total;
+}
+static void padrec(const float *a,const float *b,float *c,int n,int as,int bs,int cs,int d,float *w){
+ if(d==0||n<LEAF||(n&1)){base(a,b,c,n,n,n,as,bs,cs);return;}
+ int h=n/2,hs=h+CACHE_PAD;size_t q=(size_t)h*hs;
+ float *x=w,*y=x+q,*z=y+q,*p=z+q,*next=p+q;
+ unsigned o=ORBIT_PATTERN?((unsigned)ORBIT_PATTERN>>(3*((d-1)%10)))&7u:ORBIT;
+ int r=o&1,k=(o>>1)&1,t=(o>>2)&1;
+ const float *a0=a+(size_t)r*h*as+k*h,*a1=a+(size_t)r*h*as+(1-k)*h,*a2=a+(size_t)(1-r)*h*as+k*h,*a3=a+(size_t)(1-r)*h*as+(1-k)*h;
+ const float *b0=b+(size_t)k*h*bs+t*h,*b1=b+(size_t)k*h*bs+(1-t)*h,*b2=b+(size_t)(1-k)*h*bs+t*h,*b3=b+(size_t)(1-k)*h*bs+(1-t)*h;
+ float *c0=c+(size_t)r*h*cs+t*h,*c1=c+(size_t)r*h*cs+(1-t)*h,*c2=c+(size_t)(1-r)*h*cs+t*h,*c3=c+(size_t)(1-r)*h*cs+(1-t)*h;
+ padrec(a0,b0,c0,h,as,bs,cs,d-1,next);
+ padlin(x,a2,a3,h,hs,as,as,1);padlin(y,b1,b0,h,hs,bs,bs,-1);
+ padrec(x,y,c3,h,hs,hs,cs,d-1,next);
+ padlin(x,x,a0,h,hs,hs,as,-1);padlin(y,b3,y,h,hs,bs,hs,-1);
+ padrec(x,y,c1,h,hs,hs,cs,d-1,next);
+ padlin(x,a1,x,h,hs,as,hs,-1);padrec(x,b3,p,h,hs,bs,hs,d-1,next);
+ padlin(x,a0,a2,h,hs,as,as,-1);padlin(z,b3,b1,h,hs,bs,bs,-1);
+ padrec(x,z,c2,h,hs,hs,cs,d-1,next);
+ for(int i=0;i<h;i++)for(int j=0;j<h;j++){
+  size_t u=(size_t)i*cs+j,v=(size_t)i*hs+j;
+  float u2=c0[u]+c1[u],u3=u2+c2[u],u4=u2+c3[u];
+  c1[u]=u4+p[v];c2[u]=u3;c3[u]=u3+c3[u];
+ }
+ padlin(y,y,b2,h,hs,hs,bs,-1);padrec(a3,y,p,h,as,hs,hs,d-1,next);padput(c2,p,h,cs,hs,-1);
+ padrec(a1,b2,p,h,as,bs,hs,d-1,next);padput(c0,p,h,cs,hs,1);
+}
+static int padgemm(const float *a,const float *b,float *c,int n){
+ if(n<LEAF||n>8192||(n&(n-1))||DEPTH==0)return 0;
+ int stride=n+CACHE_PAD;size_t q=(size_t)n*stride,need=pad_space(n,DEPTH);
+ size_t extra=CACHE_ROOT==1?2*q:CACHE_ROOT==2?3*q:0;
+ float *w=malloc((need+extra+16)*sizeof(float));if(!w)return 0;
+ const float *aa=a,*bb=b;float *cc=c;int as=n,bs=n,cs=n;
+ if(CACHE_ROOT){
+  float *x=w+need,*y=x+q;
+  for(int i=0;i<n;i++){memcpy(x+(size_t)i*stride,a+(size_t)i*n,n*sizeof(float));memcpy(y+(size_t)i*stride,b+(size_t)i*n,n*sizeof(float));}
+  aa=x;bb=y;as=bs=stride;
+  if(CACHE_ROOT==2){cc=y+q;cs=stride;}
+ }
+ padrec(aa,bb,cc,n,as,bs,cs,DEPTH,w);
+ if(CACHE_ROOT==2)for(int i=0;i<n;i++)memcpy(c+(size_t)i*n,cc+(size_t)i*cs,n*sizeof(float));
+ free(w);return 1;
+}
+
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+ if(CACHE_PAD && M==N && N==K && padgemm(A,B,C,N))return;
  if(TINY_RANK7 && M==N && N==K && tiny_rank7(A,B,C,N))return;
 #if FIXED16
  if(M==16&&N==16&&K==16){fixed16(A,B,C);return;}
