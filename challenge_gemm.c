@@ -2872,8 +2872,17 @@ static int rect_portfolio(const float *a,const float *b,float *c,int m,int n,int
  return 1;
 }
 
+#ifndef RETAIN8
+#define RETAIN8 0
+#endif
+#if RETAIN8
+#include "retain8_generated.h"
+#endif
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+#if RETAIN8
+ if(M==8&&N==8&&K==8){retain8(A,B,C);return;}
+#endif
  if(RECT_PORTFOLIO && rect_portfolio(A,B,C,M,N,K))return;
  if(PHASE_RECT && phase_rect(A,B,C,M,N,K))return;
  if(DIAG_TILE && diag_rect(A,B,C,M,N,K))return;
