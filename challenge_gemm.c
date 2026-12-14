@@ -468,7 +468,95 @@ static int first_use_leaf(const float *a,const float *b,float *c,int n,int as,in
  return 1;
 }
 
+#ifndef ONE_PACK
+#define ONE_PACK 0
+#endif
+/* Matched 6x16/2x16 kernels, with independent input packing choices.
+   packa and packb are constant at each specialization. */
+static inline __attribute__((always_inline)) void op2(const float *a,const float *b,float *c,int as,int bs,int cs,int n,int packa){
+__m256 t0_0=_mm256_setzero_ps();
+__m256 t0_1=_mm256_setzero_ps();
+__m256 t1_0=_mm256_setzero_ps();
+__m256 t1_1=_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<n;z++){
+__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs),b1=_mm256_loadu_ps(b+(size_t)z*bs+8);
+{__m256 av=_mm256_broadcast_ss(a+(packa?(size_t)z*2+0:(size_t)0*as+z));t0_0=_mm256_fmadd_ps(av,b0,t0_0);t0_1=_mm256_fmadd_ps(av,b1,t0_1);}
+{__m256 av=_mm256_broadcast_ss(a+(packa?(size_t)z*2+1:(size_t)1*as+z));t1_0=_mm256_fmadd_ps(av,b0,t1_0);t1_1=_mm256_fmadd_ps(av,b1,t1_1);}
+}
+_mm256_storeu_ps(c+(size_t)0*cs+0,t0_0);
+_mm256_storeu_ps(c+(size_t)0*cs+8,t0_1);
+_mm256_storeu_ps(c+(size_t)1*cs+0,t1_0);
+_mm256_storeu_ps(c+(size_t)1*cs+8,t1_1);
+}
+static inline __attribute__((always_inline)) void op6(const float *a,const float *b,float *c,int as,int bs,int cs,int n,int packa){
+__m256 t0_0=_mm256_setzero_ps();
+__m256 t0_1=_mm256_setzero_ps();
+__m256 t1_0=_mm256_setzero_ps();
+__m256 t1_1=_mm256_setzero_ps();
+__m256 t2_0=_mm256_setzero_ps();
+__m256 t2_1=_mm256_setzero_ps();
+__m256 t3_0=_mm256_setzero_ps();
+__m256 t3_1=_mm256_setzero_ps();
+__m256 t4_0=_mm256_setzero_ps();
+__m256 t4_1=_mm256_setzero_ps();
+__m256 t5_0=_mm256_setzero_ps();
+__m256 t5_1=_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<n;z++){
+__m256 b0=_mm256_loadu_ps(b+(size_t)z*bs),b1=_mm256_loadu_ps(b+(size_t)z*bs+8);
+{__m256 av=_mm256_broadcast_ss(a+(packa?(size_t)z*6+0:(size_t)0*as+z));t0_0=_mm256_fmadd_ps(av,b0,t0_0);t0_1=_mm256_fmadd_ps(av,b1,t0_1);}
+{__m256 av=_mm256_broadcast_ss(a+(packa?(size_t)z*6+1:(size_t)1*as+z));t1_0=_mm256_fmadd_ps(av,b0,t1_0);t1_1=_mm256_fmadd_ps(av,b1,t1_1);}
+{__m256 av=_mm256_broadcast_ss(a+(packa?(size_t)z*6+2:(size_t)2*as+z));t2_0=_mm256_fmadd_ps(av,b0,t2_0);t2_1=_mm256_fmadd_ps(av,b1,t2_1);}
+{__m256 av=_mm256_broadcast_ss(a+(packa?(size_t)z*6+3:(size_t)3*as+z));t3_0=_mm256_fmadd_ps(av,b0,t3_0);t3_1=_mm256_fmadd_ps(av,b1,t3_1);}
+{__m256 av=_mm256_broadcast_ss(a+(packa?(size_t)z*6+4:(size_t)4*as+z));t4_0=_mm256_fmadd_ps(av,b0,t4_0);t4_1=_mm256_fmadd_ps(av,b1,t4_1);}
+{__m256 av=_mm256_broadcast_ss(a+(packa?(size_t)z*6+5:(size_t)5*as+z));t5_0=_mm256_fmadd_ps(av,b0,t5_0);t5_1=_mm256_fmadd_ps(av,b1,t5_1);}
+}
+_mm256_storeu_ps(c+(size_t)0*cs+0,t0_0);
+_mm256_storeu_ps(c+(size_t)0*cs+8,t0_1);
+_mm256_storeu_ps(c+(size_t)1*cs+0,t1_0);
+_mm256_storeu_ps(c+(size_t)1*cs+8,t1_1);
+_mm256_storeu_ps(c+(size_t)2*cs+0,t2_0);
+_mm256_storeu_ps(c+(size_t)2*cs+8,t2_1);
+_mm256_storeu_ps(c+(size_t)3*cs+0,t3_0);
+_mm256_storeu_ps(c+(size_t)3*cs+8,t3_1);
+_mm256_storeu_ps(c+(size_t)4*cs+0,t4_0);
+_mm256_storeu_ps(c+(size_t)4*cs+8,t4_1);
+_mm256_storeu_ps(c+(size_t)5*cs+0,t5_0);
+_mm256_storeu_ps(c+(size_t)5*cs+8,t5_1);
+}
+static inline __attribute__((always_inline)) void op_leaf_impl(const float *a,const float *b,float *c,int n,int as,int bs,int cs,int pa,int pb){
+ _Alignas(64) float ap[256*256],bp[256*16];
+ int i=0;
+ if(pa){
+  for(;i+6<=n;i+=6)for(int z=0;z<n;z++)for(int t=0;t<6;t++)ap[(size_t)i*n+6*z+t]=a[(size_t)(i+t)*as+z];
+  for(;i<n;i+=2)for(int z=0;z<n;z++)for(int t=0;t<2;t++)ap[(size_t)i*n+2*z+t]=a[(size_t)(i+t)*as+z];
+ }
+ for(int j=0;j<n;j+=16){
+  if(pb)for(int z=0;z<n;z++)memcpy(bp+16*z,b+(size_t)z*bs+j,16*sizeof(float));
+  const float *bb=pb?bp:b+j;int stride=pb?16:bs;
+  i=0;
+  for(;i+6<=n;i+=6)op6(pa?ap+(size_t)i*n:a+(size_t)i*as,bb,c+(size_t)i*cs+j,as,stride,cs,n,pa);
+  for(;i<n;i+=2)op2(pa?ap+(size_t)i*n:a+(size_t)i*as,bb,c+(size_t)i*cs+j,as,stride,cs,n,pa);
+ }
+}
+static int one_pack_leaf(const float *a,const float *b,float *c,int n,int as,int bs,int cs){
+ if(n<32||n>256||n%16)return 0;
+ if(ONE_PACK==1)op_leaf_impl(a,b,c,n,as,bs,cs,1,0);
+ else if(ONE_PACK==2)op_leaf_impl(a,b,c,n,as,bs,cs,0,1);
+ else if(ONE_PACK==3)op_leaf_impl(a,b,c,n,as,bs,cs,0,0);
+ else if(ONE_PACK==4)op_leaf_impl(a,b,c,n,as,bs,cs,1,1);
+ else {
+  /* Prefer packing the operand with larger source row stride, on
+     ties prefer B. This is a heuristic, not a cache cost certificate. */
+  if(as>bs)op_leaf_impl(a,b,c,n,as,bs,cs,1,0);
+  else op_leaf_impl(a,b,c,n,as,bs,cs,0,1);
+ }
+ return 1;
+}
+
 static void base(const float *a,const float *b,float *c,int m,int n,int k,int as,int bs,int cs){
+ if(ONE_PACK && m==n && n==k && one_pack_leaf(a,b,c,n,as,bs,cs))return;
  if(FIRST_USE_PACK && m==n && n==k && first_use_leaf(a,b,c,n,as,bs,cs))return;
  if(PACKED_TILE && m==n && n==k && packed_leaf(a,b,c,n,as,bs,cs))return;
  if(k==0){for(int i=0;i<m;i++)memset(c+(size_t)i*cs,0,(size_t)n*sizeof(float));return;}
