@@ -1,8 +1,11 @@
 {
-  "size": 2048,
+  "size": 1024,
   "depth": 4,
-  "orbit": 1,
+  "orbit": 2,
   "tile": 16,
-  "pattern": 585,
-  "alt": 0
+  "pattern": 0,
+  "alt": 0,
+  "fuse": 6,
+  "leaf": 128,
+  "out": 0
 }
