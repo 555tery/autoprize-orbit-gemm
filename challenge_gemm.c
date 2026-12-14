@@ -555,7 +555,16 @@ static int one_pack_leaf(const float *a,const float *b,float *c,int n,int as,int
  return 1;
 }
 
+#ifndef PACK_COVER
+#define PACK_COVER 0
+#endif
+#if PACK_COVER
+#include "pack_cover_generated.h"
+#endif
 static void base(const float *a,const float *b,float *c,int m,int n,int k,int as,int bs,int cs){
+#if PACK_COVER
+ if(m==n&&n==k&&pack_cover_leaf(a,b,c,n,as,bs,cs))return;
+#endif
  if(ONE_PACK && m==n && n==k && one_pack_leaf(a,b,c,n,as,bs,cs))return;
  if(FIRST_USE_PACK && m==n && n==k && first_use_leaf(a,b,c,n,as,bs,cs))return;
  if(PACKED_TILE && m==n && n==k && packed_leaf(a,b,c,n,as,bs,cs))return;
