@@ -151,7 +151,220 @@ c0_0=_mm256_fmadd_ps(a0,b0,c0_0);
 _mm256_storeu_ps(c+0*cs+0,c0_0);
 }
 
+#ifndef PACKED_TILE
+#define PACKED_TILE 0
+#endif
+#ifndef ORBIT_PATTERN
+#define ORBIT_PATTERN 0
+#endif
+static inline __attribute__((always_inline)) void pk4_24(const float *a,const float *b,float *c,int cs,int k){
+__m256 c0_0=_mm256_setzero_ps();
+__m256 c0_1=_mm256_setzero_ps();
+__m256 c0_2=_mm256_setzero_ps();
+__m256 c1_0=_mm256_setzero_ps();
+__m256 c1_1=_mm256_setzero_ps();
+__m256 c1_2=_mm256_setzero_ps();
+__m256 c2_0=_mm256_setzero_ps();
+__m256 c2_1=_mm256_setzero_ps();
+__m256 c2_2=_mm256_setzero_ps();
+__m256 c3_0=_mm256_setzero_ps();
+__m256 c3_1=_mm256_setzero_ps();
+__m256 c3_2=_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 b0=_mm256_load_ps(b+z*24+0);
+__m256 b1=_mm256_load_ps(b+z*24+8);
+__m256 b2=_mm256_load_ps(b+z*24+16);
+__m256 a0=_mm256_broadcast_ss(a+z*4+0);
+c0_0=_mm256_fmadd_ps(a0,b0,c0_0);
+c0_1=_mm256_fmadd_ps(a0,b1,c0_1);
+c0_2=_mm256_fmadd_ps(a0,b2,c0_2);
+__m256 a1=_mm256_broadcast_ss(a+z*4+1);
+c1_0=_mm256_fmadd_ps(a1,b0,c1_0);
+c1_1=_mm256_fmadd_ps(a1,b1,c1_1);
+c1_2=_mm256_fmadd_ps(a1,b2,c1_2);
+__m256 a2=_mm256_broadcast_ss(a+z*4+2);
+c2_0=_mm256_fmadd_ps(a2,b0,c2_0);
+c2_1=_mm256_fmadd_ps(a2,b1,c2_1);
+c2_2=_mm256_fmadd_ps(a2,b2,c2_2);
+__m256 a3=_mm256_broadcast_ss(a+z*4+3);
+c3_0=_mm256_fmadd_ps(a3,b0,c3_0);
+c3_1=_mm256_fmadd_ps(a3,b1,c3_1);
+c3_2=_mm256_fmadd_ps(a3,b2,c3_2);
+}
+_mm256_storeu_ps(c+0*cs+0,c0_0);
+_mm256_storeu_ps(c+0*cs+8,c0_1);
+_mm256_storeu_ps(c+0*cs+16,c0_2);
+_mm256_storeu_ps(c+1*cs+0,c1_0);
+_mm256_storeu_ps(c+1*cs+8,c1_1);
+_mm256_storeu_ps(c+1*cs+16,c1_2);
+_mm256_storeu_ps(c+2*cs+0,c2_0);
+_mm256_storeu_ps(c+2*cs+8,c2_1);
+_mm256_storeu_ps(c+2*cs+16,c2_2);
+_mm256_storeu_ps(c+3*cs+0,c3_0);
+_mm256_storeu_ps(c+3*cs+8,c3_1);
+_mm256_storeu_ps(c+3*cs+16,c3_2);
+}
+static inline __attribute__((always_inline)) void pk4_16(const float *a,const float *b,float *c,int cs,int k){
+__m256 c0_0=_mm256_setzero_ps();
+__m256 c0_1=_mm256_setzero_ps();
+__m256 c1_0=_mm256_setzero_ps();
+__m256 c1_1=_mm256_setzero_ps();
+__m256 c2_0=_mm256_setzero_ps();
+__m256 c2_1=_mm256_setzero_ps();
+__m256 c3_0=_mm256_setzero_ps();
+__m256 c3_1=_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 b0=_mm256_load_ps(b+z*16+0);
+__m256 b1=_mm256_load_ps(b+z*16+8);
+__m256 a0=_mm256_broadcast_ss(a+z*4+0);
+c0_0=_mm256_fmadd_ps(a0,b0,c0_0);
+c0_1=_mm256_fmadd_ps(a0,b1,c0_1);
+__m256 a1=_mm256_broadcast_ss(a+z*4+1);
+c1_0=_mm256_fmadd_ps(a1,b0,c1_0);
+c1_1=_mm256_fmadd_ps(a1,b1,c1_1);
+__m256 a2=_mm256_broadcast_ss(a+z*4+2);
+c2_0=_mm256_fmadd_ps(a2,b0,c2_0);
+c2_1=_mm256_fmadd_ps(a2,b1,c2_1);
+__m256 a3=_mm256_broadcast_ss(a+z*4+3);
+c3_0=_mm256_fmadd_ps(a3,b0,c3_0);
+c3_1=_mm256_fmadd_ps(a3,b1,c3_1);
+}
+_mm256_storeu_ps(c+0*cs+0,c0_0);
+_mm256_storeu_ps(c+0*cs+8,c0_1);
+_mm256_storeu_ps(c+1*cs+0,c1_0);
+_mm256_storeu_ps(c+1*cs+8,c1_1);
+_mm256_storeu_ps(c+2*cs+0,c2_0);
+_mm256_storeu_ps(c+2*cs+8,c2_1);
+_mm256_storeu_ps(c+3*cs+0,c3_0);
+_mm256_storeu_ps(c+3*cs+8,c3_1);
+}
+static inline __attribute__((always_inline)) void pk4_8(const float *a,const float *b,float *c,int cs,int k){
+__m256 c0_0=_mm256_setzero_ps();
+__m256 c1_0=_mm256_setzero_ps();
+__m256 c2_0=_mm256_setzero_ps();
+__m256 c3_0=_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 b0=_mm256_load_ps(b+z*8+0);
+__m256 a0=_mm256_broadcast_ss(a+z*4+0);
+c0_0=_mm256_fmadd_ps(a0,b0,c0_0);
+__m256 a1=_mm256_broadcast_ss(a+z*4+1);
+c1_0=_mm256_fmadd_ps(a1,b0,c1_0);
+__m256 a2=_mm256_broadcast_ss(a+z*4+2);
+c2_0=_mm256_fmadd_ps(a2,b0,c2_0);
+__m256 a3=_mm256_broadcast_ss(a+z*4+3);
+c3_0=_mm256_fmadd_ps(a3,b0,c3_0);
+}
+_mm256_storeu_ps(c+0*cs+0,c0_0);
+_mm256_storeu_ps(c+1*cs+0,c1_0);
+_mm256_storeu_ps(c+2*cs+0,c2_0);
+_mm256_storeu_ps(c+3*cs+0,c3_0);
+}
+static inline __attribute__((always_inline)) void pk6_16(const float *a,const float *b,float *c,int cs,int k){
+__m256 c0_0=_mm256_setzero_ps();
+__m256 c0_1=_mm256_setzero_ps();
+__m256 c1_0=_mm256_setzero_ps();
+__m256 c1_1=_mm256_setzero_ps();
+__m256 c2_0=_mm256_setzero_ps();
+__m256 c2_1=_mm256_setzero_ps();
+__m256 c3_0=_mm256_setzero_ps();
+__m256 c3_1=_mm256_setzero_ps();
+__m256 c4_0=_mm256_setzero_ps();
+__m256 c4_1=_mm256_setzero_ps();
+__m256 c5_0=_mm256_setzero_ps();
+__m256 c5_1=_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 b0=_mm256_load_ps(b+z*16+0);
+__m256 b1=_mm256_load_ps(b+z*16+8);
+__m256 a0=_mm256_broadcast_ss(a+z*6+0);
+c0_0=_mm256_fmadd_ps(a0,b0,c0_0);
+c0_1=_mm256_fmadd_ps(a0,b1,c0_1);
+__m256 a1=_mm256_broadcast_ss(a+z*6+1);
+c1_0=_mm256_fmadd_ps(a1,b0,c1_0);
+c1_1=_mm256_fmadd_ps(a1,b1,c1_1);
+__m256 a2=_mm256_broadcast_ss(a+z*6+2);
+c2_0=_mm256_fmadd_ps(a2,b0,c2_0);
+c2_1=_mm256_fmadd_ps(a2,b1,c2_1);
+__m256 a3=_mm256_broadcast_ss(a+z*6+3);
+c3_0=_mm256_fmadd_ps(a3,b0,c3_0);
+c3_1=_mm256_fmadd_ps(a3,b1,c3_1);
+__m256 a4=_mm256_broadcast_ss(a+z*6+4);
+c4_0=_mm256_fmadd_ps(a4,b0,c4_0);
+c4_1=_mm256_fmadd_ps(a4,b1,c4_1);
+__m256 a5=_mm256_broadcast_ss(a+z*6+5);
+c5_0=_mm256_fmadd_ps(a5,b0,c5_0);
+c5_1=_mm256_fmadd_ps(a5,b1,c5_1);
+}
+_mm256_storeu_ps(c+0*cs+0,c0_0);
+_mm256_storeu_ps(c+0*cs+8,c0_1);
+_mm256_storeu_ps(c+1*cs+0,c1_0);
+_mm256_storeu_ps(c+1*cs+8,c1_1);
+_mm256_storeu_ps(c+2*cs+0,c2_0);
+_mm256_storeu_ps(c+2*cs+8,c2_1);
+_mm256_storeu_ps(c+3*cs+0,c3_0);
+_mm256_storeu_ps(c+3*cs+8,c3_1);
+_mm256_storeu_ps(c+4*cs+0,c4_0);
+_mm256_storeu_ps(c+4*cs+8,c4_1);
+_mm256_storeu_ps(c+5*cs+0,c5_0);
+_mm256_storeu_ps(c+5*cs+8,c5_1);
+}
+static inline __attribute__((always_inline)) void pk2_16(const float *a,const float *b,float *c,int cs,int k){
+__m256 c0_0=_mm256_setzero_ps();
+__m256 c0_1=_mm256_setzero_ps();
+__m256 c1_0=_mm256_setzero_ps();
+__m256 c1_1=_mm256_setzero_ps();
+#pragma GCC unroll 2
+for(int z=0;z<k;z++){
+__m256 b0=_mm256_load_ps(b+z*16+0);
+__m256 b1=_mm256_load_ps(b+z*16+8);
+__m256 a0=_mm256_broadcast_ss(a+z*2+0);
+c0_0=_mm256_fmadd_ps(a0,b0,c0_0);
+c0_1=_mm256_fmadd_ps(a0,b1,c0_1);
+__m256 a1=_mm256_broadcast_ss(a+z*2+1);
+c1_0=_mm256_fmadd_ps(a1,b0,c1_0);
+c1_1=_mm256_fmadd_ps(a1,b1,c1_1);
+}
+_mm256_storeu_ps(c+0*cs+0,c0_0);
+_mm256_storeu_ps(c+0*cs+8,c0_1);
+_mm256_storeu_ps(c+1*cs+0,c1_0);
+_mm256_storeu_ps(c+1*cs+8,c1_1);
+}
+
+/* Local full-K packing: each A element is packed once per leaf, each B panel
+   once, including input views with large parent strides. */
+static int packed_leaf(const float *a,const float *b,float *c,int n,int as,int bs,int cs){
+ if(n<32 || n>256 || (n%8))return 0;
+ _Alignas(64) float ap[256*256],bp[256*24];
+ if(PACKED_TILE==24){
+  for(int i=0;i<n;i+=4)for(int z=0;z<n;z++)for(int t=0;t<4;t++)ap[(size_t)i*n+4*z+t]=a[(size_t)(i+t)*as+z];
+  int j=0;
+  for(;j+24<=n;j+=24){
+   for(int z=0;z<n;z++)memcpy(bp+24*z,b+(size_t)z*bs+j,24*sizeof(float));
+   for(int i=0;i<n;i+=4)pk4_24(ap+(size_t)i*n,bp,c+(size_t)i*cs+j,cs,n);
+  }
+  if(j+16<=n){for(int z=0;z<n;z++)memcpy(bp+16*z,b+(size_t)z*bs+j,16*sizeof(float));for(int i=0;i<n;i+=4)pk4_16(ap+(size_t)i*n,bp,c+(size_t)i*cs+j,cs,n);j+=16;}
+  if(j+8<=n){for(int z=0;z<n;z++)memcpy(bp+8*z,b+(size_t)z*bs+j,8*sizeof(float));for(int i=0;i<n;i+=4)pk4_8(ap+(size_t)i*n,bp,c+(size_t)i*cs+j,cs,n);}
+  return 1;
+ }
+ if(PACKED_TILE==16 && n%16==0){
+  int i=0;
+  for(;i+6<=n;i+=6)for(int z=0;z<n;z++)for(int t=0;t<6;t++)ap[(size_t)i*n+6*z+t]=a[(size_t)(i+t)*as+z];
+  for(;i<n;i+=2)for(int z=0;z<n;z++)for(int t=0;t<2;t++)ap[(size_t)i*n+2*z+t]=a[(size_t)(i+t)*as+z];
+  for(int j=0;j<n;j+=16){
+   for(int z=0;z<n;z++)memcpy(bp+16*z,b+(size_t)z*bs+j,16*sizeof(float));
+   i=0;for(;i+6<=n;i+=6)pk6_16(ap+(size_t)i*n,bp,c+(size_t)i*cs+j,cs,n);
+   for(;i<n;i+=2)pk2_16(ap+(size_t)i*n,bp,c+(size_t)i*cs+j,cs,n);
+  }
+  return 1;
+ }
+ return 0;
+}
+
 static void base(const float *a,const float *b,float *c,int m,int n,int k,int as,int bs,int cs){
+ if(PACKED_TILE && m==n && n==k && packed_leaf(a,b,c,n,as,bs,cs))return;
  if(k==0){for(int i=0;i<m;i++)memset(c+(size_t)i*cs,0,(size_t)n*sizeof(float));return;}
  if(m==8&&n==8&&k==8){uk8_8(a,b,c,as,bs,cs,8,0);return;}
  if(m<=64&&n<=64&&k<=64){
@@ -180,7 +393,8 @@ static void rec(const float *a,const float *b,float *c,int n,int as,int bs,int c
  if(depth==0||n<LEAF||(n&1)){base(a,b,c,n,n,n,as,bs,cs);return;}
  int h=n/2;size_t q=(size_t)h*h;
  float *x=w,*y=x+q,*z=y+q,*p=z+q,*next=p+q;
- int r=ORBIT&1,k=(ORBIT>>1)&1,t=(ORBIT>>2)&1;
+ unsigned o=ORBIT_PATTERN ? ((unsigned)ORBIT_PATTERN >> (3*((depth-1)%10)))&7u : ORBIT;
+ int r=o&1,k=(o>>1)&1,t=(o>>2)&1;
  const float *a11=a+(size_t)r*h*as+k*h,*a12=a+(size_t)r*h*as+(1-k)*h;
  const float *a21=a+(size_t)(1-r)*h*as+k*h,*a22=a+(size_t)(1-r)*h*as+(1-k)*h;
  const float *b11=b+(size_t)k*h*bs+t*h,*b12=b+(size_t)k*h*bs+(1-t)*h;

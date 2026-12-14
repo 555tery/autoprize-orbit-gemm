@@ -1,0 +1,28 @@
+name: Orbit and microkernel sweep
+on:
+  push:
+    paths: [orbit-sweep.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+      - run: python3 verify_orbit.py
+      - name: Measure configurations on same runner
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: |
+          set -o pipefail
+          lscpu | tee sweep.txt
+          python3 sweep.py | tee -a sweep.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orbit-sweep
+          path: sweep.txt
