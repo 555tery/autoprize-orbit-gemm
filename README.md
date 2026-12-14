@@ -9,3 +9,7 @@ Set Actions secret AUTOPRIZE_CONTACT (private prize email) and variable AUTOPRIZ
 
 ## Status
 No official result yet. Default depth 3, orbit 7, leaf 128. Depth 4 is experimental due to rounding error.
+
+## Workflows
+
+`Validate and benchmark` runs on pushes, compares depths 0, 2, 3 and 4, saves results and attempts to read official standings. `Submit one tested candidate` runs on manual dispatch or an explicit change to `submission.json` on main, e.g. `{"size":2048,"depth":3,"orbit":7}`. It requires AUTOPRIZE_CONTACT, defaults the handle to 555tery unless AUTOPRIZE_AUTHOR is set, validates the candidate, and sends one POST. It rejects re-runs and recent completed submission runs within ten minutes. This is a conservative repository-level cooldown, not a guarantee of the service's shared-IP quota. Do not retry on uncertain outcomes. No queue file is committed until contact setup and selection of a candidate.
