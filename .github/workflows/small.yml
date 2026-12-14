@@ -1,0 +1,44 @@
+name: Small GEMM contraction schedule sweep
+on:
+  push:
+    paths: [small-sweep.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_CORETYPE: Zen
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+      - run: python3 verify_orbit.py && python3 verify_small.py
+      - name: Benchmark small-matrix FMA schedules
+        run: |
+          set -o pipefail
+          lscpu | tee small-results.txt
+          python3 small_sweep.py | tee -a small-results.txt
+      - name: Read official standings without POST
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          from submit import request
+          import json
+          for key in ('challenge','standings'):
+              d=request(key)
+              # Public GET response only. Preserve full schema in the artifact.
+              with open('official-'+key+'.json','w') as f:json.dump(d,f,indent=2)
+              print('PUBLIC '+key+': '+json.dumps(d)[:24000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: small-results
+          path: |
+            small-results.txt
+            official-challenge.json
+            official-standings.json

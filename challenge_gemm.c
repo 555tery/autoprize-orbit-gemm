@@ -807,8 +807,317 @@ static int mo_gemm(const float *a,const float *b,float *c,int n){
  mo_rec(aa,bb,cc,n,d,ww);mo_unpack(cc,c,n,n,d);free(w);return 1;
 }
 
+#ifndef SMALL_SCHEDULE
+#define SMALL_SCHEDULE 0
+#endif
+#ifndef SMALL_XOR
+#define SMALL_XOR 0
+#endif
+/* Partition the contraction bit cube into residue classes modulo 2^c.
+   Each class has its own FMA dependency chain, then a balanced reduction.
+   Simultaneous XOR permutation of A columns and B rows preserves AB. */
+static inline __attribute__((always_inline)) void sm1(const float *a,const float *b,float *c,int n){
+__m256 c0_0_0=_mm256_setzero_ps();
+__m256 c1_0_0=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int z=0;z<n;z+=1){
+{int k=(z+0)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_0=_mm256_fmadd_ps(a0,b0,c0_0_0);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_0=_mm256_fmadd_ps(a1,b0,c1_0_0);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*n+0,c0_0_0);
+_mm256_storeu_ps(c+(size_t)1*n+0,c1_0_0);
+}
+static inline __attribute__((always_inline)) void sm2(const float *a,const float *b,float *c,int n){
+__m256 c0_0_0=_mm256_setzero_ps();
+__m256 c0_0_1=_mm256_setzero_ps();
+__m256 c1_0_0=_mm256_setzero_ps();
+__m256 c1_0_1=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int z=0;z<n;z+=2){
+{int k=(z+0)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_0=_mm256_fmadd_ps(a0,b0,c0_0_0);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_0=_mm256_fmadd_ps(a1,b0,c1_0_0);
+}
+{int k=(z+1)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_1=_mm256_fmadd_ps(a0,b0,c0_0_1);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_1=_mm256_fmadd_ps(a1,b0,c1_0_1);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*n+0,_mm256_add_ps(c0_0_0,c0_0_1));
+_mm256_storeu_ps(c+(size_t)1*n+0,_mm256_add_ps(c1_0_0,c1_0_1));
+}
+static inline __attribute__((always_inline)) void sm3(const float *a,const float *b,float *c,int n){
+__m256 c0_0_0=_mm256_setzero_ps();
+__m256 c0_0_1=_mm256_setzero_ps();
+__m256 c0_0_2=_mm256_setzero_ps();
+__m256 c0_0_3=_mm256_setzero_ps();
+__m256 c1_0_0=_mm256_setzero_ps();
+__m256 c1_0_1=_mm256_setzero_ps();
+__m256 c1_0_2=_mm256_setzero_ps();
+__m256 c1_0_3=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int z=0;z<n;z+=4){
+{int k=(z+0)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_0=_mm256_fmadd_ps(a0,b0,c0_0_0);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_0=_mm256_fmadd_ps(a1,b0,c1_0_0);
+}
+{int k=(z+1)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_1=_mm256_fmadd_ps(a0,b0,c0_0_1);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_1=_mm256_fmadd_ps(a1,b0,c1_0_1);
+}
+{int k=(z+2)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_2=_mm256_fmadd_ps(a0,b0,c0_0_2);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_2=_mm256_fmadd_ps(a1,b0,c1_0_2);
+}
+{int k=(z+3)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_3=_mm256_fmadd_ps(a0,b0,c0_0_3);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_3=_mm256_fmadd_ps(a1,b0,c1_0_3);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*n+0,_mm256_add_ps(_mm256_add_ps(c0_0_0,c0_0_1),_mm256_add_ps(c0_0_2,c0_0_3)));
+_mm256_storeu_ps(c+(size_t)1*n+0,_mm256_add_ps(_mm256_add_ps(c1_0_0,c1_0_1),_mm256_add_ps(c1_0_2,c1_0_3)));
+}
+static inline __attribute__((always_inline)) void sm4(const float *a,const float *b,float *c,int n){
+__m256 c0_0_0=_mm256_setzero_ps();
+__m256 c1_0_0=_mm256_setzero_ps();
+__m256 c2_0_0=_mm256_setzero_ps();
+__m256 c3_0_0=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int z=0;z<n;z+=1){
+{int k=(z+0)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_0=_mm256_fmadd_ps(a0,b0,c0_0_0);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_0=_mm256_fmadd_ps(a1,b0,c1_0_0);
+__m256 a2=_mm256_broadcast_ss(a+(size_t)2*n+k);
+c2_0_0=_mm256_fmadd_ps(a2,b0,c2_0_0);
+__m256 a3=_mm256_broadcast_ss(a+(size_t)3*n+k);
+c3_0_0=_mm256_fmadd_ps(a3,b0,c3_0_0);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*n+0,c0_0_0);
+_mm256_storeu_ps(c+(size_t)1*n+0,c1_0_0);
+_mm256_storeu_ps(c+(size_t)2*n+0,c2_0_0);
+_mm256_storeu_ps(c+(size_t)3*n+0,c3_0_0);
+}
+static inline __attribute__((always_inline)) void sm5(const float *a,const float *b,float *c,int n){
+__m256 c0_0_0=_mm256_setzero_ps();
+__m256 c0_0_1=_mm256_setzero_ps();
+__m256 c1_0_0=_mm256_setzero_ps();
+__m256 c1_0_1=_mm256_setzero_ps();
+__m256 c2_0_0=_mm256_setzero_ps();
+__m256 c2_0_1=_mm256_setzero_ps();
+__m256 c3_0_0=_mm256_setzero_ps();
+__m256 c3_0_1=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int z=0;z<n;z+=2){
+{int k=(z+0)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_0=_mm256_fmadd_ps(a0,b0,c0_0_0);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_0=_mm256_fmadd_ps(a1,b0,c1_0_0);
+__m256 a2=_mm256_broadcast_ss(a+(size_t)2*n+k);
+c2_0_0=_mm256_fmadd_ps(a2,b0,c2_0_0);
+__m256 a3=_mm256_broadcast_ss(a+(size_t)3*n+k);
+c3_0_0=_mm256_fmadd_ps(a3,b0,c3_0_0);
+}
+{int k=(z+1)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_1=_mm256_fmadd_ps(a0,b0,c0_0_1);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_1=_mm256_fmadd_ps(a1,b0,c1_0_1);
+__m256 a2=_mm256_broadcast_ss(a+(size_t)2*n+k);
+c2_0_1=_mm256_fmadd_ps(a2,b0,c2_0_1);
+__m256 a3=_mm256_broadcast_ss(a+(size_t)3*n+k);
+c3_0_1=_mm256_fmadd_ps(a3,b0,c3_0_1);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*n+0,_mm256_add_ps(c0_0_0,c0_0_1));
+_mm256_storeu_ps(c+(size_t)1*n+0,_mm256_add_ps(c1_0_0,c1_0_1));
+_mm256_storeu_ps(c+(size_t)2*n+0,_mm256_add_ps(c2_0_0,c2_0_1));
+_mm256_storeu_ps(c+(size_t)3*n+0,_mm256_add_ps(c3_0_0,c3_0_1));
+}
+static inline __attribute__((always_inline)) void sm6(const float *a,const float *b,float *c,int n){
+__m256 c0_0_0=_mm256_setzero_ps();
+__m256 c1_0_0=_mm256_setzero_ps();
+__m256 c2_0_0=_mm256_setzero_ps();
+__m256 c3_0_0=_mm256_setzero_ps();
+__m256 c4_0_0=_mm256_setzero_ps();
+__m256 c5_0_0=_mm256_setzero_ps();
+__m256 c6_0_0=_mm256_setzero_ps();
+__m256 c7_0_0=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int z=0;z<n;z+=1){
+{int k=(z+0)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_0=_mm256_fmadd_ps(a0,b0,c0_0_0);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_0=_mm256_fmadd_ps(a1,b0,c1_0_0);
+__m256 a2=_mm256_broadcast_ss(a+(size_t)2*n+k);
+c2_0_0=_mm256_fmadd_ps(a2,b0,c2_0_0);
+__m256 a3=_mm256_broadcast_ss(a+(size_t)3*n+k);
+c3_0_0=_mm256_fmadd_ps(a3,b0,c3_0_0);
+__m256 a4=_mm256_broadcast_ss(a+(size_t)4*n+k);
+c4_0_0=_mm256_fmadd_ps(a4,b0,c4_0_0);
+__m256 a5=_mm256_broadcast_ss(a+(size_t)5*n+k);
+c5_0_0=_mm256_fmadd_ps(a5,b0,c5_0_0);
+__m256 a6=_mm256_broadcast_ss(a+(size_t)6*n+k);
+c6_0_0=_mm256_fmadd_ps(a6,b0,c6_0_0);
+__m256 a7=_mm256_broadcast_ss(a+(size_t)7*n+k);
+c7_0_0=_mm256_fmadd_ps(a7,b0,c7_0_0);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*n+0,c0_0_0);
+_mm256_storeu_ps(c+(size_t)1*n+0,c1_0_0);
+_mm256_storeu_ps(c+(size_t)2*n+0,c2_0_0);
+_mm256_storeu_ps(c+(size_t)3*n+0,c3_0_0);
+_mm256_storeu_ps(c+(size_t)4*n+0,c4_0_0);
+_mm256_storeu_ps(c+(size_t)5*n+0,c5_0_0);
+_mm256_storeu_ps(c+(size_t)6*n+0,c6_0_0);
+_mm256_storeu_ps(c+(size_t)7*n+0,c7_0_0);
+}
+static inline __attribute__((always_inline)) void sm7(const float *a,const float *b,float *c,int n){
+__m256 c0_0_0=_mm256_setzero_ps();
+__m256 c0_1_0=_mm256_setzero_ps();
+__m256 c1_0_0=_mm256_setzero_ps();
+__m256 c1_1_0=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int z=0;z<n;z+=1){
+{int k=(z+0)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 b1=_mm256_loadu_ps(b+(size_t)k*n+8);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_0=_mm256_fmadd_ps(a0,b0,c0_0_0);
+c0_1_0=_mm256_fmadd_ps(a0,b1,c0_1_0);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_0=_mm256_fmadd_ps(a1,b0,c1_0_0);
+c1_1_0=_mm256_fmadd_ps(a1,b1,c1_1_0);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*n+0,c0_0_0);
+_mm256_storeu_ps(c+(size_t)0*n+8,c0_1_0);
+_mm256_storeu_ps(c+(size_t)1*n+0,c1_0_0);
+_mm256_storeu_ps(c+(size_t)1*n+8,c1_1_0);
+}
+static inline __attribute__((always_inline)) void sm8(const float *a,const float *b,float *c,int n){
+__m256 c0_0_0=_mm256_setzero_ps();
+__m256 c0_0_1=_mm256_setzero_ps();
+__m256 c0_1_0=_mm256_setzero_ps();
+__m256 c0_1_1=_mm256_setzero_ps();
+__m256 c1_0_0=_mm256_setzero_ps();
+__m256 c1_0_1=_mm256_setzero_ps();
+__m256 c1_1_0=_mm256_setzero_ps();
+__m256 c1_1_1=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int z=0;z<n;z+=2){
+{int k=(z+0)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 b1=_mm256_loadu_ps(b+(size_t)k*n+8);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_0=_mm256_fmadd_ps(a0,b0,c0_0_0);
+c0_1_0=_mm256_fmadd_ps(a0,b1,c0_1_0);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_0=_mm256_fmadd_ps(a1,b0,c1_0_0);
+c1_1_0=_mm256_fmadd_ps(a1,b1,c1_1_0);
+}
+{int k=(z+1)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 b1=_mm256_loadu_ps(b+(size_t)k*n+8);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_1=_mm256_fmadd_ps(a0,b0,c0_0_1);
+c0_1_1=_mm256_fmadd_ps(a0,b1,c0_1_1);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_1=_mm256_fmadd_ps(a1,b0,c1_0_1);
+c1_1_1=_mm256_fmadd_ps(a1,b1,c1_1_1);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*n+0,_mm256_add_ps(c0_0_0,c0_0_1));
+_mm256_storeu_ps(c+(size_t)0*n+8,_mm256_add_ps(c0_1_0,c0_1_1));
+_mm256_storeu_ps(c+(size_t)1*n+0,_mm256_add_ps(c1_0_0,c1_0_1));
+_mm256_storeu_ps(c+(size_t)1*n+8,_mm256_add_ps(c1_1_0,c1_1_1));
+}
+static inline __attribute__((always_inline)) void sm9(const float *a,const float *b,float *c,int n){
+__m256 c0_0_0=_mm256_setzero_ps();
+__m256 c0_1_0=_mm256_setzero_ps();
+__m256 c1_0_0=_mm256_setzero_ps();
+__m256 c1_1_0=_mm256_setzero_ps();
+__m256 c2_0_0=_mm256_setzero_ps();
+__m256 c2_1_0=_mm256_setzero_ps();
+__m256 c3_0_0=_mm256_setzero_ps();
+__m256 c3_1_0=_mm256_setzero_ps();
+#pragma GCC unroll 4
+for(int z=0;z<n;z+=1){
+{int k=(z+0)^SMALL_XOR;
+__m256 b0=_mm256_loadu_ps(b+(size_t)k*n+0);
+__m256 b1=_mm256_loadu_ps(b+(size_t)k*n+8);
+__m256 a0=_mm256_broadcast_ss(a+(size_t)0*n+k);
+c0_0_0=_mm256_fmadd_ps(a0,b0,c0_0_0);
+c0_1_0=_mm256_fmadd_ps(a0,b1,c0_1_0);
+__m256 a1=_mm256_broadcast_ss(a+(size_t)1*n+k);
+c1_0_0=_mm256_fmadd_ps(a1,b0,c1_0_0);
+c1_1_0=_mm256_fmadd_ps(a1,b1,c1_1_0);
+__m256 a2=_mm256_broadcast_ss(a+(size_t)2*n+k);
+c2_0_0=_mm256_fmadd_ps(a2,b0,c2_0_0);
+c2_1_0=_mm256_fmadd_ps(a2,b1,c2_1_0);
+__m256 a3=_mm256_broadcast_ss(a+(size_t)3*n+k);
+c3_0_0=_mm256_fmadd_ps(a3,b0,c3_0_0);
+c3_1_0=_mm256_fmadd_ps(a3,b1,c3_1_0);
+}
+}
+_mm256_storeu_ps(c+(size_t)0*n+0,c0_0_0);
+_mm256_storeu_ps(c+(size_t)0*n+8,c0_1_0);
+_mm256_storeu_ps(c+(size_t)1*n+0,c1_0_0);
+_mm256_storeu_ps(c+(size_t)1*n+8,c1_1_0);
+_mm256_storeu_ps(c+(size_t)2*n+0,c2_0_0);
+_mm256_storeu_ps(c+(size_t)2*n+8,c2_1_0);
+_mm256_storeu_ps(c+(size_t)3*n+0,c3_0_0);
+_mm256_storeu_ps(c+(size_t)3*n+8,c3_1_0);
+}
+static int small_gemm(const float *a,const float *b,float *c,int n){
+ if(n!=8&&n!=16&&n!=32&&n!=64)return 0;
+ if(SMALL_XOR<0||SMALL_XOR>=n)return 0;
+if(SMALL_SCHEDULE==1 && n%8==0){for(int i=0;i<n;i+=2)for(int j=0;j<n;j+=8)sm1(a+(size_t)i*n,b+j,c+(size_t)i*n+j,n);return 1;}
+if(SMALL_SCHEDULE==2 && n%8==0){for(int i=0;i<n;i+=2)for(int j=0;j<n;j+=8)sm2(a+(size_t)i*n,b+j,c+(size_t)i*n+j,n);return 1;}
+if(SMALL_SCHEDULE==3 && n%8==0){for(int i=0;i<n;i+=2)for(int j=0;j<n;j+=8)sm3(a+(size_t)i*n,b+j,c+(size_t)i*n+j,n);return 1;}
+if(SMALL_SCHEDULE==4 && n%8==0){for(int i=0;i<n;i+=4)for(int j=0;j<n;j+=8)sm4(a+(size_t)i*n,b+j,c+(size_t)i*n+j,n);return 1;}
+if(SMALL_SCHEDULE==5 && n%8==0){for(int i=0;i<n;i+=4)for(int j=0;j<n;j+=8)sm5(a+(size_t)i*n,b+j,c+(size_t)i*n+j,n);return 1;}
+if(SMALL_SCHEDULE==6 && n%8==0){for(int i=0;i<n;i+=8)for(int j=0;j<n;j+=8)sm6(a+(size_t)i*n,b+j,c+(size_t)i*n+j,n);return 1;}
+if(SMALL_SCHEDULE==7 && n%16==0){for(int i=0;i<n;i+=2)for(int j=0;j<n;j+=16)sm7(a+(size_t)i*n,b+j,c+(size_t)i*n+j,n);return 1;}
+if(SMALL_SCHEDULE==8 && n%16==0){for(int i=0;i<n;i+=2)for(int j=0;j<n;j+=16)sm8(a+(size_t)i*n,b+j,c+(size_t)i*n+j,n);return 1;}
+if(SMALL_SCHEDULE==9 && n%16==0){for(int i=0;i<n;i+=4)for(int j=0;j<n;j+=16)sm9(a+(size_t)i*n,b+j,c+(size_t)i*n+j,n);return 1;}
+return 0;
+}
+
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+ if(SMALL_SCHEDULE && M==N && N==K && small_gemm(A,B,C,N))return;
  if(MORTON_LAYOUT && M==N && N==K && mo_gemm(A,B,C,N))return;
  if(ALT_BASIS && M==N && N==K && ab_gemm(A,B,C,N))return;
  if(DEPTH>0&&M==N&&N==K&&N>=LEAF&&!(N&1)){
