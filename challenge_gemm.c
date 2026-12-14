@@ -3,6 +3,7 @@
  */
 #include <immintrin.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #ifndef DEPTH
@@ -417,8 +418,71 @@ static void rec(const float *a,const float *b,float *c,int n,int as,int bs,int c
  lin(y,y,b21,h,h,bs,-1);rec(a22,y,p,h,as,h,h,depth-1,next);put(c21,p,h,cs,-1);
  rec(a12,b21,p,h,as,bs,h,depth-1,next);put(c11,p,h,cs,1);
 }
+
+#ifndef ALT_BASIS
+#define ALT_BASIS 0
+#endif
+/* Recursive block layout. At each of d levels transform coordinates
+   A=(a,b,a-c,d), B=(e,f-e,g,h). Output is (C11,C12,C22-C21,C22).
+   Transforms on distinct tensor factors commute. */
+static void ab_encode(float *out,const float *in,int n,int stride,int d,int side){
+ if(!d){for(int i=0;i<n;i++)memcpy(out+(size_t)i*n,in+(size_t)i*stride,n*sizeof(float));return;}
+ int h=n/2;size_t q=(size_t)h*h;
+ for(int i=0;i<2;i++)for(int j=0;j<2;j++)ab_encode(out+(2*i+j)*q,in+(size_t)i*h*stride+j*h,h,stride,d-1,side);
+ if(side==0){for(size_t i=0;i<q;i++)out[2*q+i]=out[i]-out[2*q+i];}
+ else {for(size_t i=0;i<q;i++)out[q+i]-=out[i];}
+}
+static void ab_decode(float *in,float *out,int n,int stride,int d){
+ if(!d){for(int i=0;i<n;i++)memcpy(out+(size_t)i*stride,in+(size_t)i*n,n*sizeof(float));return;}
+ int h=n/2;size_t q=(size_t)h*h;
+ for(size_t i=0;i<q;i++)in[2*q+i]=in[3*q+i]-in[2*q+i];
+ for(int i=0;i<2;i++)for(int j=0;j<2;j++)ab_decode(in+(2*i+j)*q,out+(size_t)i*h*stride+j*h,h,stride,d-1);
+}
+static void ab_lin(float *d,const float *a,const float *b,size_t q,int sign){
+ if(sign==1){for(size_t i=0;i<q;i++)d[i]=a[i]+b[i];}
+ else {for(size_t i=0;i<q;i++)d[i]=a[i]-b[i];}
+}
+static void ab_rec(const float *a,const float *b,float *c,int n,int d,float *w){
+ if(!d){base(a,b,c,n,n,n,n,n,n);return;}
+ int h=n/2;size_t q=(size_t)h*h;
+ const float *a0=a,*a1=a+q,*a2=a+2*q,*a3=a+3*q;
+ const float *b0=b,*b1=b+q,*b2=b+2*q,*b3=b+3*q;
+ float *c0=c,*c1=c+q,*c2=c+2*q,*c3=c+3*q;
+ float *x=w,*y=x+q,*z=y+q,*p=z+q,*next=p+q;
+ /* p1=a*e; p6=(d-s3)*(h-t1); p5=(d-s3+a)*t1;
+    p7=s3*(h-t1-e). */
+ ab_rec(a0,b0,c0,h,d-1,next);
+ ab_lin(x,a3,a2,q,-1);ab_lin(y,b3,b1,q,-1);
+ ab_rec(x,y,c1,h,d-1,next);
+ ab_lin(z,x,a0,q,1);ab_rec(z,b1,c3,h,d-1,next);
+ ab_lin(z,y,b0,q,-1);ab_rec(a2,z,c2,h,d-1,next);
+ for(size_t i=0;i<q;i++){
+  float p5=c3[i],u4=(c0[i]+c1[i])+p5;
+  c1[i]=u4;c3[i]=u4+c2[i];c2[i]=p5;
+ }
+ /* p3=(b-s2)*h; p4=d*(t2-g); p2=b*g. */
+ ab_lin(x,a1,x,q,-1);ab_rec(x,b3,p,h,d-1,next);
+ for(size_t i=0;i<q;i++)c1[i]+=p[i];
+ ab_lin(y,y,b2,q,-1);ab_rec(a3,y,p,h,d-1,next);
+ for(size_t i=0;i<q;i++)c2[i]+=p[i];
+ ab_rec(a1,b2,p,h,d-1,next);
+ for(size_t i=0;i<q;i++)c0[i]+=p[i];
+}
+static int ab_gemm(const float *a,const float *b,float *c,int n){
+ int d=0,h=n;
+ while(d<DEPTH&&h>=LEAF&&!(h&1)){d++;h/=2;}
+ if(!d)return 0;
+ size_t q=(size_t)n*n;
+ if(q>SIZE_MAX/(5*sizeof(float)))return 0;
+ float *w=malloc((q*4+q/3+32)*sizeof(float));if(!w)return 0;
+ float *aa=w,*bb=w+q,*cc=w+2*q,*ww=w+3*q;
+ ab_encode(aa,a,n,n,d,0);ab_encode(bb,b,n,n,d,1);
+ ab_rec(aa,bb,cc,n,d,ww);ab_decode(cc,c,n,n,d);free(w);return 1;
+}
+
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+ if(ALT_BASIS && M==N && N==K && ab_gemm(A,B,C,N))return;
  if(DEPTH>0&&M==N&&N==K&&N>=LEAF&&!(N&1)){
   size_t bytes=((size_t)N*N*4/3+16)*sizeof(float);float *w=malloc(bytes);
   if(w){rec(A,B,C,N,K,N,N,DEPTH,w);free(w);return;}

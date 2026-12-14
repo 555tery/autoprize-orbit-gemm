@@ -1,0 +1,28 @@
+name: Alternative-basis benchmark
+on:
+  push:
+    paths: [alternative-sweep.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+      - run: python3 verify_alternative.py
+      - name: Compare same-runner kernels
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+        run: |
+          set -o pipefail
+          lscpu | tee alternative-results.txt
+          python3 alternative_sweep.py | tee -a alternative-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alternative-basis-results
+          path: alternative-results.txt
