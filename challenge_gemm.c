@@ -561,9 +561,18 @@ static int one_pack_leaf(const float *a,const float *b,float *c,int n,int as,int
 #if PACK_COVER
 #include "pack_cover_generated.h"
 #endif
+#ifndef PIPE_LEAF
+#define PIPE_LEAF 0
+#endif
+#if PIPE_LEAF
+#include "pipe_leaf_generated.h"
+#endif
 static void base(const float *a,const float *b,float *c,int m,int n,int k,int as,int bs,int cs){
 #if PACK_COVER
  if(m==n&&n==k&&pack_cover_leaf(a,b,c,n,as,bs,cs))return;
+#endif
+#if PIPE_LEAF
+ if(m==n&&n==k&&pipe_leaf(a,b,c,n,as,bs,cs))return;
 #endif
  if(ONE_PACK && m==n && n==k && one_pack_leaf(a,b,c,n,as,bs,cs))return;
  if(FIRST_USE_PACK && m==n && n==k && first_use_leaf(a,b,c,n,as,bs,cs))return;
