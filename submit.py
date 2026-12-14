@@ -16,6 +16,7 @@ def main():
     if not author or not contact: raise SystemExit('Configure author and private contact first.')
     code=source.read_text()
     # Exactly one POST. Never retry on a timeout or 429.
+    print('Candidate source bytes:',len(code.encode()),flush=True)
     result=request('submit',dict(author=author,contact=contact,name=name,size=size,code=code))
     def redact(obj):
         if isinstance(obj,dict): return {k:redact(v) for k,v in obj.items() if k.lower() not in ('contact','email')}
@@ -27,6 +28,8 @@ def main():
     print(json.dumps(record,indent=2))
 if __name__=='__main__':
     try: main()
+    except urllib.error.HTTPError as e:
+        raise SystemExit('HTTP status '+str(e.code)+'; no automatic retry. Check public standings before retry.')
     except (urllib.error.URLError,TimeoutError,ValueError) as e:
         # No error body: it could contain the private contact.
         raise SystemExit('Request failed or outcome unknown; check official standings before any retry: '+type(e).__name__)

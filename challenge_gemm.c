@@ -1725,8 +1725,44 @@ static void mixed64(const float *a,const float *b,float *c){
 #if COVER_DP
 #include "cover_generated.h"
 #endif
+#ifndef MATCH8
+#define MATCH8 0
+#endif
+/* Two perfect matchings of K-half and column-half coordinates.
+ * Lower/upper lanes hold independent four-term contractions.
+ * X + exchange128(Y) reconstructs one entire output row. */
+static inline __attribute__((always_inline)) __m256 match_d(__m256 u,__m256 v){return _mm256_permute2f128_ps(u,v,0x30);}
+static inline __attribute__((always_inline)) __m256 match_e(__m256 u,__m256 v){return _mm256_permute2f128_ps(u,v,0x21);}
+static void match8(const float *a,const float *b,float *c){
+ if(MATCH8==1 || MATCH8==2){
+  _Alignas(32) __m256 d[4],e[4];
+  for(int k=0;k<4;k++){__m256 u=_mm256_loadu_ps(b+8*k),v=_mm256_loadu_ps(b+8*(k+4));d[k]=match_d(u,v);e[k]=match_e(u,v);}
+  for(int i=0;i<8;i+=2){
+   __m256 a0=_mm256_loadu_ps(a+8*i),a1=_mm256_loadu_ps(a+8*(i+1));
+   __m256 x0=_mm256_setzero_ps(),y0=x0,x1=x0,y1=x0;
+#define MS(K,I) do { __m256 s0=_mm256_permute_ps(a0,I),s1=_mm256_permute_ps(a1,I); x0=_mm256_fmadd_ps(s0,d[K],x0); y0=_mm256_fmadd_ps(s0,e[K],y0); x1=_mm256_fmadd_ps(s1,d[K],x1); y1=_mm256_fmadd_ps(s1,e[K],y1); }while(0)
+   if(MATCH8==1){MS(0,0);MS(1,85);MS(2,170);MS(3,255);}
+   else {MS(0,0);MS(2,170);MS(1,85);MS(3,255);}
+#undef MS
+   _mm256_storeu_ps(c+8*i,_mm256_add_ps(x0,_mm256_permute2f128_ps(y0,y0,1)));
+   _mm256_storeu_ps(c+8*(i+1),_mm256_add_ps(x1,_mm256_permute2f128_ps(y1,y1,1)));
+  }
+ }else{
+  for(int i=0;i<8;i+=4){
+   __m256 av[4],x[4],y[4];
+   for(int r=0;r<4;r++){av[r]=_mm256_loadu_ps(a+8*(i+r));x[r]=_mm256_setzero_ps();y[r]=x[r];}
+#define MT(K,I) do { __m256 u=_mm256_loadu_ps(b+8*(K)),v=_mm256_loadu_ps(b+8*((K)+4));__m256 d=match_d(u,v),e=match_e(u,v); for(int r=0;r<4;r++){__m256 sv=_mm256_permute_ps(av[r],I);x[r]=_mm256_fmadd_ps(sv,d,x[r]);y[r]=_mm256_fmadd_ps(sv,e,y[r]);} }while(0)
+   if(MATCH8==3){MT(0,0);MT(1,85);MT(2,170);MT(3,255);}
+   else {MT(0,0);MT(2,170);MT(1,85);MT(3,255);}
+#undef MT
+   for(int r=0;r<4;r++)_mm256_storeu_ps(c+8*(i+r),_mm256_add_ps(x[r],_mm256_permute2f128_ps(y[r],y[r],1)));
+  }
+ }
+}
+
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+ if(MATCH8 && M==8 && N==8 && K==8){match8(A,B,C);return;}
 #if COVER_DP
  if(M==N&&N==K){switch(N){case 64:cover64(A,B,C);return;case 128:cover128(A,B,C);return;case 256:cover256(A,B,C);return;}}
 #endif
