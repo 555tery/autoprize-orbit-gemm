@@ -3392,8 +3392,17 @@ static int r48_gemm(const float *a,const float *b,float *c,int n){
 #if MATCH_ASM
 #include "match_asm_generated.h"
 #endif
+#ifndef TURN8
+#define TURN8 0
+#endif
+#if TURN8
+#include "turn8_generated.h"
+#endif
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+#if TURN8
+ if(turn8(A,B,C,M,N,K))return;
+#endif
 #if MATCH_ASM
  if(M==8&&N==8&&K==8){match_asm(A,B,C);return;}
 #endif
