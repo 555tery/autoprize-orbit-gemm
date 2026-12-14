@@ -12,7 +12,8 @@ def rowplan(n,v,policy):
             if not feasible(r,v):continue
             cost,tail=go(m-r)
             # Integer surrogate: loads plus per-tile loop/dispatch penalty.
-            tile=4*(r+v)+policy*4
+            wa,wb,pen={0:(4,4,0),1:(4,4,4),3:(4,4,12),4:(8,4,4),5:(4,8,4),6:(4,16,4)}[policy]
+            tile=wa*r+wb*v+pen
             cand.append((tile+cost,(r,)+tail))
         return min(cand,key=lambda x:(x[0],len(x[1]),tuple(-z for z in x[1])))
     return go(n)
@@ -25,7 +26,7 @@ def plan(n,policy):
             score,rows=rowplan(n,v,policy)
             cost,tail=go(cols-v)
             # Penalize extra packed panels in addition to contraction loads.
-            cand.append((score+cost+policy*8,((v,rows),)+tail))
+            cand.append((score+cost+(policy*8 if policy<4 else 8),((v,rows),)+tail))
         return min(cand,key=lambda x:(x[0],len(x[1]),tuple(-z[0] for z in x[1])))
     return go(n//8)[1]
 def verify(n,panels):
@@ -68,10 +69,10 @@ def tile(r,v):
     return z
 def emit():
     out=['/* Generated exact heterogeneous packed-B covers (MIT). */']
-    plans={(n,p):plan(n,p) for n in (32,64,128,256) for p in (0,1,3)}
+    plans={(n,p):plan(n,p) for n in (32,64,128,256) for p in (0,1,3,4,5,6)}
     used=sorted({(r,v) for panels in plans.values() for v,rows in panels for r in rows})
     for r,v in used:out+=tile(r,v)
-    for mode,policy in enumerate((0,1,3),1):
+    for mode,policy in enumerate((0,1,3,4,5,6),1):
         out.append(f'#if PACK_COVER == {mode}')
         out.append('static int pack_cover_leaf(const float *a,const float *b,float *c,int n,int as,int bs,int cs){')
         out.append('_Alignas(64) float bp[256*48]; switch(n){')
