@@ -3016,6 +3016,12 @@ static const short r48_w[16][48]={{0,-1,0,0,0,0,0,0,1,1,0,-1,0,0,0,0,0,0,-1,0,0,
 #define R48_US 2
 #define R48_VS 4
 #define R48_WS 1
+#ifndef RANK48_GROUP
+#define RANK48_GROUP 0
+#endif
+#if RANK48_GROUP
+#include "rank48_group_generated.h"
+#endif
 static void r48_form(float *x,const float *a,int n,int h,const short *u,int scale){
  const float *ptr[16];float v[16];int t=0;
  for(int p=0;p<16;p++)if(u[p]){
@@ -3030,14 +3036,19 @@ static void r48_form(float *x,const float *a,int n,int h,const short *u,int scal
 static int r48_gemm(const float *a,const float *b,float *c,int n){
  if(n<256||n>8192||n%32||DEPTH<2)return 0;
  int h=n/4;size_t q=(size_t)h*h;int stream=RANK48==2;
- float *mem=malloc(((stream?3:50)*q+4*q/3+32)*sizeof(float));
+ int group=RANK48_GROUP?RANK48_GROUP:1;
+ float *mem=malloc(((2*group+(stream?1:48))*q+4*q/3+32)*sizeof(float));
  if(!mem)return 0;
- float *x=mem,*y=x+q,*p=y+q,*work=p+(stream?1:48)*q;
+ float *x=mem,*y=x+(size_t)group*q,*p=y+(size_t)group*q,*work=p+(stream?1:48)*q;
  if(stream)memset(c,0,(size_t)n*n*sizeof(float));
  for(int k=0;k<48;k++){
+  #if RANK48_GROUP
+  if(k%group==0){group_u(x,a,n,h,k);group_v(y,b,n,h,k);}
+  #else
   r48_form(x,a,n,h,r48_u[k],R48_US);r48_form(y,b,n,h,r48_v[k],R48_VS);
+  #endif
   float *z=p+(stream?0:(size_t)k*q);
-  rec(x,y,z,h,h,h,h,DEPTH-2,work,NULL,1u,0u);
+  rec(x+(size_t)(k%group)*q,y+(size_t)(k%group)*q,z,h,h,h,h,DEPTH-2,work,NULL,1u,0u);
   if(stream)for(int j=0;j<16;j++)if(r48_w[j][k]){
    float *d=c+(size_t)(j/4)*h*n+(j%4)*h;__m256 m=_mm256_set1_ps((float)r48_w[j][k]/R48_WS);
    for(int i=0;i<h;i++)for(int t=0;t<h;t+=8){
