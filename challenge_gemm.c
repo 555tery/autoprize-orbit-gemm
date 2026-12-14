@@ -755,8 +755,61 @@ static int ab_gemm(const float *a,const float *b,float *c,int n){
  ab_sub(a,b,c,n,n,n,n,d,w);free(w);return 1;
 }
 
+
+#ifndef MORTON_LAYOUT
+#define MORTON_LAYOUT 0
+#endif
+/* Tensor-product layout indexed by pairs of bits. Each quadrant at each
+ * recursive level is contiguous. Leaves retain row-major layout. */
+static void mo_pack(float *out,const float *in,int n,int stride,int d){
+ if(!d){for(int i=0;i<n;i++)memcpy(out+(size_t)i*n,in+(size_t)i*stride,n*sizeof(float));return;}
+ int h=n/2;size_t q=(size_t)h*h;
+ for(int i=0;i<2;i++)for(int j=0;j<2;j++)mo_pack(out+(2*i+j)*q,in+(size_t)i*h*stride+j*h,h,stride,d-1);
+}
+static void mo_unpack(const float *in,float *out,int n,int stride,int d){
+ if(!d){for(int i=0;i<n;i++)memcpy(out+(size_t)i*stride,in+(size_t)i*n,n*sizeof(float));return;}
+ int h=n/2;size_t q=(size_t)h*h;
+ for(int i=0;i<2;i++)for(int j=0;j<2;j++)mo_unpack(in+(2*i+j)*q,out+(size_t)i*h*stride+j*h,h,stride,d-1);
+}
+static void mo_rec(const float *a,const float *b,float *c,int n,int d,float *w){
+ if(!d){base(a,b,c,n,n,n,n,n,n);return;}
+ int h=n/2;size_t q=(size_t)h*h;
+ unsigned o=ORBIT_PATTERN?((unsigned)ORBIT_PATTERN>>(3*((d-1)%10)))&7u:ORBIT;
+ int r=o&1,k=(o>>1)&1,t=(o>>2)&1;
+ const float *a0=a+(2*r+k)*q,*a1=a+(2*r+1-k)*q,*a2=a+(2*(1-r)+k)*q,*a3=a+(2*(1-r)+1-k)*q;
+ const float *b0=b+(2*k+t)*q,*b1=b+(2*k+1-t)*q,*b2=b+(2*(1-k)+t)*q,*b3=b+(2*(1-k)+1-t)*q;
+ float *c0=c+(2*r+t)*q,*c1=c+(2*r+1-t)*q,*c2=c+(2*(1-r)+t)*q,*c3=c+(2*(1-r)+1-t)*q;
+ float *x=w,*y=x+q,*z=y+q,*p=z+q,*next=p+q;
+ mo_rec(a0,b0,c0,h,d-1,next);
+ ab_lin(x,a2,a3,q,1);ab_lin(y,b1,b0,q,-1);
+ mo_rec(x,y,c3,h,d-1,next);
+ ab_lin(x,x,a0,q,-1);ab_lin(y,b3,y,q,-1);
+ mo_rec(x,y,c1,h,d-1,next);
+ ab_lin(x,a1,x,q,-1);mo_rec(x,b3,p,h,d-1,next);
+ ab_lin(x,a0,a2,q,-1);ab_lin(z,b3,b1,q,-1);
+ mo_rec(x,z,c2,h,d-1,next);
+ for(size_t i=0;i<q;i++){
+  float u2=c0[i]+c1[i],u3=u2+c2[i],u4=u2+c3[i];
+  c1[i]=u4+p[i];c2[i]=u3;c3[i]=u3+c3[i];
+ }
+ ab_lin(y,y,b2,q,-1);mo_rec(a3,y,p,h,d-1,next);
+ for(size_t i=0;i<q;i++)c2[i]-=p[i];
+ mo_rec(a1,b2,p,h,d-1,next);
+ for(size_t i=0;i<q;i++)c0[i]+=p[i];
+}
+static int mo_gemm(const float *a,const float *b,float *c,int n){
+ int d=0,h=n;while(d<DEPTH&&h>=LEAF&&!(h&1)){d++;h/=2;}
+ if(!d)return 0;
+ size_t q=(size_t)n*n;if(q>SIZE_MAX/(5*sizeof(float)))return 0;
+ float *w=malloc((4*q+q/3+32)*sizeof(float));if(!w)return 0;
+ float *aa=w,*bb=w+q,*cc=w+2*q,*ww=w+3*q;
+ mo_pack(aa,a,n,n,d);mo_pack(bb,b,n,n,d);
+ mo_rec(aa,bb,cc,n,d,ww);mo_unpack(cc,c,n,n,d);free(w);return 1;
+}
+
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+ if(MORTON_LAYOUT && M==N && N==K && mo_gemm(A,B,C,N))return;
  if(ALT_BASIS && M==N && N==K && ab_gemm(A,B,C,N))return;
  if(DEPTH>0&&M==N&&N==K&&N>=LEAF&&!(N&1)){
   size_t q=(size_t)N*N,normal=q*4/3+16;

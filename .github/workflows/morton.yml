@@ -1,0 +1,29 @@
+name: Morton tensor layout sweep
+on:
+  push:
+    paths: [morton-sweep.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_CORETYPE: Zen
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+      - run: python3 verify_orbit.py && python3 verify_morton.py
+      - name: Benchmark contiguous recursive layout
+        run: |
+          set -o pipefail
+          lscpu | tee morton-results.txt
+          python3 morton_sweep.py | tee -a morton-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: morton-results
+          path: morton-results.txt
