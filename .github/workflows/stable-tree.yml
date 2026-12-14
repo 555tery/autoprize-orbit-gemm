@@ -1,0 +1,30 @@
+name: Analytic stable mixed-depth tensor tree
+on:
+  push:
+    paths: [stable_sweep.py]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_CORETYPE: Zen
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+      - name: Validate and compare on one pinned logical CPU
+        run: |
+          set -o pipefail
+          lscpu | tee stable-results.txt
+          python3 stable_sweep.py | tee -a stable-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stable-protocol-results
+          path: |
+            stable-results.txt
+            stable-results.json
