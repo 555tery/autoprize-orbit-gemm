@@ -1719,8 +1719,17 @@ static void mixed64(const float *a,const float *b,float *c){
 #undef MX
 }
 
+#ifndef COVER_DP
+#define COVER_DP 0
+#endif
+#if COVER_DP
+#include "cover_generated.h"
+#endif
 void challenge_gemm(const float *A,const float *B,float *C,int M,int N,int K){
  if(M<=0||N<=0)return;
+#if COVER_DP
+ if(M==N&&N==K){switch(N){case 64:cover64(A,B,C);return;case 128:cover128(A,B,C);return;case 256:cover256(A,B,C);return;}}
+#endif
  if(MIXED64 && M==64 && N==64 && K==64){mixed64(A,B,C);return;}
  if(CACHE_PAD && M==N && N==K && padgemm(A,B,C,N))return;
  if(TINY_RANK7 && M==N && N==K && tiny_rank7(A,B,C,N))return;
